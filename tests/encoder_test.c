@@ -43,6 +43,24 @@ int main(void)
     uint32_t e = 0, k;
     int32_t s;
     reset();
+    fm1__key(39, 1);
+    check("Shift ignores a single sample", !fm1_in.shift);
+    for (k = 0; k < 10; k++) fm1__key(39, 1);
+    check("F#5 holds Shift without a note", fm1_in.shift && !fm1_in.notes && !fm1_in.notes_pressed);
+    unsigned blacks[] = {1,3,5,8,10,13,15,17,20,22};
+    for (unsigned j = 0; j < 10; j++)
+        for (k = 0; k < FM1_DEB_PRESS; k++) fm1__key(14 + blacks[j], 1);
+    check("Shift reserves all ten black keys", !fm1_in.notes && !fm1_in.notes_pressed);
+    for (k = 0; k < FM1_DEB_PRESS; k++) fm1__key(40, 1);
+    for (k = 0; k < FM1_DEB_RELEASE; k++) fm1__key(39, 0);
+    for (unsigned j = 0; j < 10; j++) {
+        for (k = 0; k < FM1_DEB_PRESS; k++) fm1__key(14 + blacks[j], 1);
+        for (k = 0; k < FM1_DEB_RELEASE; k++) fm1__key(14 + blacks[j], 0);
+    }
+    check("reserved keys release silently", !fm1_in.reserved_notes);
+    check("Shift release preserves G5", !fm1_in.shift && fm1_in.notes == (1u << 26) &&
+          fm1_in.notes_pressed == (1u << 26));
+    reset();
     for (k = 0; k < 10u; k++) click(e, 1, 6), frames(e, 30);
     check("10 slow clicks clockwise: +10", take(e) == 10);
     for (k = 0; k < 10u; k++) click(e, -1, 6), frames(e, 30);

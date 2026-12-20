@@ -47,7 +47,7 @@ UI_SMALL static void draw_head(void)
     int32_t x;
     uint32_t rec = (song.rec >> song.sel) & 1u ? 2u : song.rec != 0u;   /* 2 the selected track armed, 1 another */
     uint32_t sig = (uint32_t)song.playing * 3u + rec * 5u + (uint32_t)(song.octave + 8) * 11u + song.sel * 13131u +
-                   (uint32_t)TSEL->p[P_AMODE] * 7u + (uint32_t)TSEL->p[P_AHOLD] * 17u +
+                   (uint32_t)TSEL->p[P_AHOLD] * 17u +
                    (ui.msg_t ? str_hash(7u, ui.msg) : 0u) + (uint32_t)song.g[G_BPM] * 101u + (ui.bpm_t != 0) * 31u +
                    (uint32_t)batt_shown() * 7777u + (usb.config && !usb.suspended) * 99991u;
     if (!ui.force && sig == ui.head_sig)
@@ -80,10 +80,8 @@ UI_SMALL static void draw_head(void)
         cv_text(x + 12, 1, &FONT_S, "OCT", C_GRAY);
         cv_text(x + 40, 1, &FONT_S, b, C_HI);
     }
-    if (CLIPPER_SYNTH) {                              /* Clipper: no tracks; the arpeggiator when it runs */
-        if (TSEL->p[P_AMODE])
-            cv_text(150, 1, &FONT_S, TSEL->p[P_AHOLD] ? "ARP H" : "ARP", C_HI);
-        else if (TSEL->p[P_AHOLD])                    /* (0.7) KBD HOLD: the notes held */
+    if (CLIPPER_SYNTH) {
+        if (TSEL->p[P_AHOLD])
             cv_text(150, 1, &FONT_S, "HOLD", C_HI);
     } else if (FELUCCA_ICONS) {                       /* the selected track: tape + number */
         cv_icon(156, 2, ICON_TAPE, C_GRAY);
@@ -738,7 +736,7 @@ UI_SMALL static void graph_home(uint16_t c)
         str_cpy(name, e->presets[TSEL->preset % e->npresets].name, sizeof name);
     if (text_w(f, name) > 236)
         f = &FONT_S;
-    cv_text((240 - text_w(f, name)) / 2, f == &FONT_L ? 0 : 8, f, name, C_WHITE);
+    cv_text(4, f == &FONT_L ? 0 : 8, f, name, C_WHITE);
     x = cv_text(4, 36, &FONT_S, preset_kind(cur), c);
     fmt_int(b, (int32_t)cur + 1);
     str_cpy(b + str_len(b), "/", 4);
@@ -907,20 +905,21 @@ UI_SMALL static void draw_graph(void)
 
 UI_SMALL static void draw_foot(void)
 {
-    char s[48], pn[16], en[10], ti[20];
+    char ti[20];
     const track_t *t = TSEL;
     uint32_t sig;
     const page_t *pg = cur_page();
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
-    const char *ename = is_drum(t) ? "DRUM" : e->name;
-    int32_t x;
-    pn[0] = 0;
-    if (is_drum(t))
-        str_cpy(pn, DRUM_KIT_NAMES[drum_kit()], sizeof pn);
-    else if (user_of(t) < UP_SLOTS)
-        up_name(user_of(t), pn);                       /* a user preset */
-    else if (e->npresets)
-        str_cpy(pn, e->presets[TSEL->preset % e->npresets].name, sizeof pn);
+    uint32_t bank = ui.bank;
+    int show_cursor = song.seq_mode;
+#if CLIPPER_SYNTH
+    if (monitor_open) {
+        str_cpy(ti, "MIXER", sizeof ti);
+        show_cursor = 0;
+        if (song.playing && t->seq_idx < NSTEP)
+            bank = t->seq_idx / 16u;
+    } else
+#endif
     if (ui.home) {
         str_cpy(ti, "HOME", sizeof ti);
     } else {                                           /* page title + number in its family: "ENV DEST 2/2" */
@@ -940,15 +939,10 @@ UI_SMALL static void draw_foot(void)
             fmt_int(ti + str_len(ti), (int32_t)n);
         }
     }
-    str_cpy(s, ename, sizeof s);
-    s[str_len(s) + 1u] = 0;
-    s[str_len(s)] = (char)('1' + song.sel);
-    str_cpy(s + str_len(s), pn, 16);
-    str_cpy(s + str_len(s), ti, sizeof ti);
     {   /* step markers: the playhead only when it is in the shown bank, the cursor only in SEQ */
-        uint32_t ph = song.playing && t->seq_idx / 16u == ui.bank ? t->seq_idx : 0xFFu;
-        sig = str_hash(0x9E3779B9u, s) + ph * 97u + (song.seq_mode ? ui.cursor : 0xFFu) * 3001u + steps_hash(t) +
-              ui.bank * 7u + (uint32_t)t->p[P_SLEN] * 13u;
+        uint32_t ph = song.playing && t->seq_idx / 16u == bank ? t->seq_idx : 0xFFu;
+        sig = str_hash(0x9E3779B9u, ti) + song.sel * 13131u + ph * 97u + (show_cursor ? ui.cursor : 0xFFu) * 3001u + steps_hash(t) +
+              bank * 7u + (uint32_t)t->p[P_SLEN] * 13u;
     }
     if (!ui.force && sig == ui.foot_sig)
         return;
@@ -957,7 +951,7 @@ UI_SMALL static void draw_foot(void)
     {
         uint32_t i;
         for (i = 0; i < 16u; i++) {                   /* row 1: the cursor's bank as 16 thin bars */
-            uint32_t si = ui.bank * 16u + i;
+            uint32_t si = bank * 16u + i;
             int32_t sx = 6 + (int32_t)i * 14 + (int32_t)(i / 4u) * 4;
             const step_t *st = &t->step[si];
             if (si >= (uint32_t)t->p[P_SLEN])
@@ -966,25 +960,11 @@ UI_SMALL static void draw_foot(void)
                 cv_rect(sx, 2, 2, 9, TE_COL[song.sel & 3u]);
             else
                 cv_rect(sx, 10, 1, 1, C_DIM);
-            if ((song.playing && si == t->seq_idx) || (song.seq_mode && si == ui.cursor))
+            if ((song.playing && si == t->seq_idx) || (show_cursor && si == ui.cursor))
                 cv_rect(sx - 1, 13, 3, 3, C_WHITE);
         }
     }
-    x = 4;
-    if (FELUCCA_ICONS) {                              /* row 2: engine icon + name, preset, page */
-        cv_icon(x, 21, engine_icon(ename), C_GRAY);
-        x += 14;
-    }
-    fit(en, ename, &FONT_S, 90 - (x - 4));
-    x = cv_text(x, 20, &FONT_S, en, C_HI);
-    {
-        char pf[16];
-        int32_t room = 236 - text_w(&FONT_S, ti) - 10 - (x + 10);
-        str_cpy(pf, pn, sizeof pf);
-        while (pf[0] && text_w(&FONT_S, pf) > room)
-            pf[str_len(pf) - 1u] = 0;
-        cv_text(x + 10, 20, &FONT_S, pf, C_AMB);
-    }
+    /* Reserve the left side of row 2. Keep the page title right-aligned. */
     cv_text(236 - text_w(&FONT_S, ti), 20, &FONT_S, ti, C_GRAY);
     cv_blit(0, Y_FOOT);
 }
@@ -1122,8 +1102,9 @@ UI_SMALL static void draw_columns(void)
         } else {
             param_format(d, *vp, val, &unit);
         }
-        draw_column(c, d->label, val, unit, VAL(c), d->fmt == F_ENUM && d->max < 2 ? -1 : RATIO(d, *vp),
-                    param_icon(d, *vp));
+        int vertical = CLIPPER_SYNTH && cur_page()->fam == FAM_FX;
+        int gauge = !vertical && !(d->fmt == F_ENUM && d->max < 2);
+        draw_column(c, d->label, val, unit, VAL(c), gauge ? RATIO(d, *vp) : -1, param_icon(d, *vp));
     }
 }
 
@@ -1145,9 +1126,133 @@ UI_SMALL static void ui_timers(void)
 static void vis_draw(void);                     /* ui_vis.c */
 static int vis_shown(void);
 static uint8_t vis_on, vis_shown_last, vis_name_t;   /* the visualiser (ui_vis.c): on, drawn last frame, its name's time */
+#if CLIPPER_SYNTH
+/* A single left scale with at least one dark row between ticks.
+ * Reduce dense ranges only for display, keeping both selector endpoints. */
+static void fader_ticks(int count, int percent)
+{
+    if (count < 2)
+        return;
+    int divisions = percent ? 50 : count - 1;
+    while (divisions > 54)
+        divisions = (divisions + 1) / 2;
+    for (int step = percent; step <= divisions; step++) {
+        int y = 116 - (108 * step + divisions / 2) / divisions;
+        int major = divisions <= 24 || step % (percent ? 5 : 4) == 0 || step == divisions;
+        int width = major ? 5 : 3;
+        cv_rect(18 - width, y, width, 1, major ? TE_G3 : TE_G2);
+    }
+}
+
+/* Labels and values live in the regular column header. Keep the fader
+ * centered on the same 60 px column, including on the mixer. */
+UI_SMALL static void fader_column(uint32_t k, int32_t ratio, int count, int percent)
+{
+    /* Display only. Close 40% of the remaining pixel distance per frame,
+     * rounding up so the last pixel settles. Never animate between pages. */
+    static struct {
+        uint32_t frame, page;
+        int32_t pos, scale;
+    } motion[4];
+    uint32_t page = monitor_open ? NPAGES : ui.page;
+    int32_t target = ratio < 0 ? -1 : 116 - (108 * clamp(ratio, 0, 1000) + 500) / 1000;
+    int32_t old = motion[k].pos, pos = target;
+    int scale = percent ? -count : count;
+    int continuous = motion[k].page == page && motion[k].scale == scale && ui.frame - motion[k].frame == 1u;
+    motion[k].scale = scale;
+    if (continuous && old >= 0 && target >= 0) {
+        int32_t delta = target - old;
+        int32_t step = (2 * (delta < 0 ? -delta : delta) + 4) / 5;
+        pos = old + (delta < 0 ? -step : step);
+    }
+    motion[k].page = page;
+    motion[k].frame = ui.frame;
+    motion[k].pos = pos;
+    if (continuous && pos == old && !ui.force)
+        return;
+    cv_begin(60, H_GRAPH, C_BLACK);
+    if (pos >= 0) {
+        /* Inset the end rows after filling so the colour follows the
+         * same rounded outline at every level. */
+        cv_rect(24, 8, 12, 108, TE_G2);
+        cv_rect(24, pos, 12, 116 - pos, TE_COL[k]);
+        for (int edge = 0; edge < 2; edge++) {
+            int inset = 2 - edge;
+            for (int side = 0; side < 2; side++) {
+                int x = side ? 36 - inset : 24;
+                cv_rect(x, 8 + edge, inset, 1, C_BLACK);
+                cv_rect(x, 115 - edge, inset, 1, C_BLACK);
+            }
+        }
+        fader_ticks(count, percent);
+        cv_rect(21, pos - 2, 18, 4, C_WHITE);
+        cv_rect(20, pos - 1, 20, 2, C_WHITE);
+    }
+    cv_blit(60 * k, Y_GRAPH);
+}
+
+UI_SMALL static void draw_fx_faders(void)
+{
+    for (uint32_t k = 0; k < 4; k++) {
+        int16_t *vp;
+        const param_desc_t *d = page_desc(cur_page(), k, &vp);
+        if (!d || !vp || !d->label || d->label[0] == '-') {
+            fader_column(k, -1, 0, 0);
+            continue;
+        }
+        int percent = d->fmt == F_PCT;
+        int count = percent ? 100 : d->max - d->min + 1;
+        int32_t ratio = RATIO(d, *vp);
+        if (d->fmt == F_INT && d->names) {
+            /* CRUSH divides the raw knob range into named steps. */
+            count = 0;
+            while (d->names[count])
+                count++;
+            int index = (clamp(*vp, d->min, d->max) - d->min) * count / (d->max - d->min + 1);
+            ratio = count > 1 ? 1000 * index / (count - 1) : 0;
+        }
+        fader_column(k, ratio, count, percent);
+    }
+}
+
+UI_SMALL static void draw_monitor(void)
+{
+    if (ui.force) {
+        cv_begin(240, Y_GRAPH, C_BLACK);
+        cv_text(4, 2, &FONT_S, "AUDIO MIXER", C_WHITE);
+        cv_rect(0, H_HEAD, 240, 1, C_LINE);
+        cv_rect(59, H_HEAD + 4, 1, Y_SEP_END - H_HEAD - 4, C_LINE);
+        cv_blit(0, 0);
+        lcd_fill(60 * MON_COUNT, Y_GRAPH, 240 - 60 * MON_COUNT, H_GRAPH, C_BLACK);
+        lcd_fill(0, Y_GRAPH + H_GRAPH, 240, Y_FOOT - Y_GRAPH - H_GRAPH, C_BLACK);
+        lcd_fill(0, Y_FOOT - 2, 240, 1, C_LINE);
+    }
+    for (uint32_t ch = 0; ch < MON_COUNT; ch++) {
+        char value[8];
+        fmt_int(value, monitor_pct[ch]);
+        draw_column(ch, ch ? "USB" : "SYNTH", value, "%", TE_COL[ch], -1, ch ? ICON_MIDI : ICON_WAVE);
+        fader_column(ch, monitor_pct[ch] * 10, 100, 1);
+    }
+}
+#endif
+
 UI_SMALL static void ui_draw(void)
 {
+    uint8_t shift = fm1_in.shift;
+    if (shift != cv_shift) {
+        cv_shift = shift;
+        ui.force = 1;
+    }
     ui.frame++;
+#if CLIPPER_SYNTH
+    if (monitor_open) {
+        draw_monitor();
+        draw_foot();
+        ui_timers();
+        ui.force = 0;
+        return;
+    }
+#endif
     if (!ui.home && page_hidden(ui.page)) {            /* (0.6: the sound left FMX on one of its pages) */
         ui.page = (uint8_t)page_first(PAGES[ui.page].fam);
         page_entered();
@@ -1246,7 +1351,12 @@ UI_SMALL static void ui_draw(void)
     felucca_dbg.stage = 4;
     draw_columns();
     felucca_dbg.stage = 5;
-    draw_graph();
+#if CLIPPER_SYNTH
+    if (!ui.home && cur_page()->fam == FAM_FX)
+        draw_fx_faders();
+    else
+#endif
+        draw_graph();
     ui_timers();
     felucca_dbg.stage = 6;
     draw_foot();

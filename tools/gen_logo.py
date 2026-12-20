@@ -160,6 +160,28 @@ def word(pen, ox, oy):
     return x + w / 2 + 2 * R * 0.95 - ox
 
 
+def noclip_splash(p):
+    # Native LCD coordinates. Keep the web and editor branding independent.
+    heights = (5, 20, 10, 40, 16, 29, 14, 4)
+    for i, h in enumerate(heights):
+        x = 43 + 22 * i
+        p.line(x, 65 - h, x, 65 + h, 16, (BLUE, GREEN, YELLOW, ORANGE)[i // 2])
+    # NOCLIP
+    p.line(20, 162, 20, 132, 6)
+    p.line(20, 132, 42, 162, 6)
+    p.line(42, 162, 42, 132, 6)
+    p.arc(68, 147, 15, 0, 360, 6, caps=False)
+    p.arc(108, 147, 15, 43, 317, 6)
+    p.line(134, 132, 134, 162, 6)
+    p.line(134, 162, 154, 162, 6)
+    p.line(168, 132, 168, 162, 6)
+    p.line(184, 162, 184, 132, 6)
+    p.line(184, 132, 198, 132, 6)
+    p.arc(198, 141, 9, -90, 90, 6)
+    p.line(198, 150, 184, 150, 6)
+    p.dot(220, 161, 8, ORANGE)
+
+
 def render(kind, W, H, k, ss=4):
     im = Image.new("RGB", (W * ss, H * ss), BLACK)
     d = ImageDraw.Draw(im)
@@ -167,9 +189,8 @@ def render(kind, W, H, k, ss=4):
     if kind == "h":                                      # icon + wordmark side by side
         icon(Pen(d, K, 10 * K, (H * ss - 240 * K) / 2), 0, 0)
         word(Pen(d, K, 270 * K, H * ss / 2 - 36 * K), 0, 0)
-    elif kind == "v":                                    # icon over the wordmark (the boot splash)
-        icon(Pen(d, K, (W * ss - 240 * K) / 2, 0), 0, 0)
-        word(Pen(d, K, (W * ss - word_width() * K) / 2, 270 * K), 0, 0)
+    elif kind == "v":
+        noclip_splash(Pen(d, ss))
     else:
         icon(Pen(d, K, (W * ss - 240 * K) / 2, (H * ss - 240 * K) / 2), 0, 0)
     return im.resize((W, H), Image.LANCZOS)
@@ -192,9 +213,7 @@ def svg(kind):
 
 # ---- firmware splash ---------------------------------------------------------------------------
 SPLASH_W, SPLASH_H = 240, 188
-SPLASH_K = 0.44
-assert (270 + 72 + 36 + 6) * SPLASH_K <= SPLASH_H, "the wordmark's p must fit the splash"
-assert word_width() * SPLASH_K <= SPLASH_W - 4, "the wordmark must fit the splash"
+SPLASH_K = 1
 
 
 def rgb565(c):

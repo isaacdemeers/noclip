@@ -33,7 +33,16 @@ static uint32_t cv_w, cv_h;
 static int32_t cv_oy;            /* y offset for graph drawing */
 
 #define RGB(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
+/* NOCLIP screen palette, converted to LCD RGB565. */
 #define C_BLACK 0x0000u
+#define ACCENT(r,g,b,n) RGB((r)*(n)/3, (g)*(n)/3, (b)*(n)/3)
+#define SEAGRASS(n) ACCENT(0, 248, 156, n)
+#define APRICOT(n)  ACCENT(255, 196, 16, n)
+#define CORAL(n)    ACCENT(255, 56, 48, n)
+#define CYAN(n)     ACCENT(0, 212, 255, n)
+#define C_APRICOT APRICOT(3)
+#define TE_SHADES(n) { SEAGRASS(n), APRICOT(n), CORAL(n), CYAN(n) }
+static const uint16_t TE_COL[4] = TE_SHADES(3);
 #define C_WHITE 0xFFFFu              /* accent only: what is being touched / where we are */
 /* The screen is five steps of one colour, darkest to brightest, plus white.
  * Palettes are picked in the HOME-hold menu (COLOR). */
@@ -78,7 +87,24 @@ static void cv_begin(uint32_t w, uint32_t h, uint16_t bg)
         cv_px[i] = swap16(bg);
 }
 
-static void cv_blit(uint32_t x, uint32_t y) { lcd_blit(x, y, cv_w, cv_h, cv_px); }
+/* Composite Shift before DMA, including on alternate screens. A second
+ * transfer after the header would expose the battery underneath each time. */
+static uint8_t cv_shift;
+static void cv_blit(uint32_t x, uint32_t y)
+{
+    if (cv_shift && !x && !y && cv_w == 240 && cv_h >= 16) {
+        static const uint16_t arrow[12] = {
+            0x020, 0x070, 0x0F8, 0x1FC, 0x3FE, 0x7FF,
+            0x0F8, 0x0F8, 0x0F8, 0, 0x0F8, 0
+        };
+        uint32_t row, col;
+        for (row = 0; row < 12; row++)
+            for (col = 0; col < 19; col++)
+                cv_px[(row + 3) * 240 + 217 + col] =
+                    (arrow[row] << 4) & (1u << col) ? swap16(C_APRICOT) : swap16(C_BLACK);
+    }
+    lcd_blit(x, y, cv_w, cv_h, cv_px);
+}
 
 /* canvas rows r0 .. cv_h-1 only, to screen row y + r0 */
 static void cv_blit_from(uint32_t x, uint32_t y, uint32_t r0)

@@ -58,20 +58,7 @@
 #define FM1_DEB_RELEASE 8u        /* frames open in a row: a release (~9 ms) */
 #define FM1_SETTLE_US 10u
 #define FM1_REST_FRAMES 900u      /* ~1 s still off the detent state: that is the detent (power-on) */
-#define FM1_NCOL 11u
-#define FM1_NKEY 41u              /* ids: 0..13 buttons, 14..40 note keys */
-#define FM1_NENC 7u
-
-
-/* key id at (physical column, packed row bit), -1 = none */
-static const int8_t FM1_KEYMAP[6][FM1_NCOL] = {
-    {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},          /* PA0: encoders */
-    { 5, 11,  4, 10,  3,  9,  2,  8, -1, -1, -1},          /* PA5 */
-    {34, 35, 36, 37, 38, 40, 39, 13,  7,  6, 12},          /* PA6 */
-    {23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33},          /* PA7 */
-    { 0,  1, 15, 14, 17, 16, 19, 18, 20, 21, 22},          /* PA8 */
-    {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},          /* PB7: encoder 6 */
-};
+#include "fm1_keymap.h"
 /* encoder i: A at (col, row bit), B at (col, row bit) */
 static const uint8_t FM1_ENC[FM1_NENC][4] = {
     {0, 0, 1, 0}, {2, 0, 3, 0}, {8, 1, 9, 1}, {8, 0, 9, 0}, {6, 0, 7, 0}, {4, 0, 5, 0}, {0, 5, 1, 5},
@@ -88,6 +75,8 @@ static volatile struct {
     uint32_t notes_pressed;      /* note-key press edges since the last fm1_input_note_edges() */
     uint8_t raw[FM1_NCOL];       /* last frame, packed rows, 1 = closed */
     uint8_t cnt[FM1_NKEY];
+    uint32_t reserved_notes; /* black keys pressed with Shift, until released */
+    uint8_t shift;
     uint8_t enc_prev[FM1_NENC], enc_last[FM1_NENC];
     uint8_t enc_rest[FM1_NENC];  /* the detent state (0..3) */
     uint16_t enc_still[FM1_NENC]; /* frames since the last state change */
@@ -189,7 +178,9 @@ static void fm1__key(uint32_t id, uint32_t closed)
 {
     volatile uint8_t *c = &fm1_in.cnt[id];
     uint32_t note = id >= 14u, bit = note ? 1u << (id - 14u) : 1u << id;
-    uint32_t on = ((note ? fm1_in.notes : fm1_in.buttons) & bit) != 0u;
+    uint32_t on = ((note ? (fm1_in.notes | fm1_in.reserved_notes) : fm1_in.buttons) & bit) != 0u;
+    if (id == FM1_SHIFT_ID)
+        on = fm1_in.shift;
     if (!note && (fm1_remote_btn & bit))
         closed = 1;                                /* (2.7) held over MIDI */
     if (closed == on) {                            /* agrees with the state: start over */
@@ -199,7 +190,20 @@ static void fm1__key(uint32_t id, uint32_t closed)
     if (++*c < (on ? FM1_DEB_RELEASE : FM1_DEB_PRESS))
         return;
     *c = 0;
-    if (note) {
+    if (id == FM1_SHIFT_ID) {
+        fm1_in.shift = !on; /* never emit a note or a sequencer edge */
+    } else if (note) {
+        /* Physical black keys F#3..D#5. Latch on the down edge so releasing
+         * Shift first never retriggers a key. Already playing notes keep their release. */
+        const uint32_t black = 0x52a52au;
+        if (fm1_in.reserved_notes & bit) {
+            fm1_in.reserved_notes &= ~bit;
+            return;
+        }
+        if (!on && fm1_in.shift && (black & bit)) {
+            fm1_in.reserved_notes |= bit;
+            return;
+        }
         if (!on)
             fm1_in.notes_pressed |= bit;
         fm1_in.notes ^= bit;

@@ -91,6 +91,7 @@ static uint8_t midi_in_ch, midi_out_ch;
  * CC OUT (the knobs send the CCs they would answer to), PROG OFF (program changes ignored). midi_pc_req: a program
  * change (with its bank, CC 0) for the UI to load: 1 + bank * 128 + program, 0 none. midi_rpn: the RPN selected
  * (CC 101, 100; 127 none) for the data entry (CC 6): RPN 0, the bend range (voice.c midi_bend) */
+enum { SEND_KNOB, SEND_CC, SEND_OFF };
 static uint8_t midi_local_off, midi_cc_out, midi_pc_off, midi_bank, midi_rpn[2] = {127, 127};
 /* 1.0 (a comment from an EWI player), GLO > MIDI 2 > EWI: CC 2 (a breath controller) is the volume (as CC 11; 0
  * silent), 2 V+AT: and the aftertouch too (the MOD page's AT destination, the matrix's AT: the cutoff follows the
@@ -151,13 +152,25 @@ static uint32_t scale_mask(const track_t *t)
 }
 
 /* ---------------------------------------------------------- layers --- */
+#include "monitor.h"
 enum { LY_PLAY, LY_FX, LY_ERASE, LY_ROLL, LY_STEP, LY_SCALE, LY_MIX, LY_SONG, LY_COUNT };
 static uint32_t ly_bit[LY_COUNT];        /* the button (fm1_in.buttons bit) of each layer: the UI sets them */
 static uint32_t dyn_bit[2];              /* OCT- / OCT+: ghost / hard on the drum track */
 /* a layer locked open (its button held + HOME tapped: ui_input.c), LY_PLAY = none: the keys and knobs
  * stay in it with the button let go, as if it were held */
 static volatile uint8_t ly_lock = LY_PLAY;
-static uint32_t layer_buttons(void) { return fm1_in.buttons | (ly_lock != LY_PLAY ? ly_bit[ly_lock % LY_COUNT] : 0u); }
+static uint32_t layer_buttons(void)
+{
+    uint32_t buttons = fm1_in.buttons;
+#if CLIPPER_SYNTH
+    if (monitor_open)
+        return 0;
+    buttons &= ~monitor_consumed;
+    if (fm1_in.shift)
+        buttons &= ~ly_bit[LY_MIX];
+#endif
+    return buttons | (ly_lock != LY_PLAY ? ly_bit[ly_lock % LY_COUNT] : 0u);
+}
 /* the layer the keys are in: the held function button (FX, EDIT, ARP, SEQ, SEL, GLO in that order),
  * else the locked one */
 /* Clipper: the layers a synth keeps: SEQ (the steps), SEL (key and chords) and (1.0, the sequencer of SLOOP 2.7.2)
@@ -3202,17 +3215,32 @@ static void midi_cc(track_t *t, uint32_t cc, uint32_t value)
         *slot = (int16_t)(d->min + ((int32_t)value * (d->max - d->min) + 63) / 127);
 }
 #if CLIPPER_SYNTH
+/* Shared with the audio ISR. Leave space for notes. */
+static void panel_cc_send(uint32_t cc, uint32_t q)
+{
+    fm1_irq_off();
+    if (mo_w - mo_r < MQ - 8u)
+        midi_out_event(0x0Bu | (0xB0u | trk_midi_ch(0)) << 8 | cc << 16 | q << 24);
+    fm1_irq_on();
+}
+static void panel_cc(uint32_t slot, int32_t value, int32_t lo, int32_t hi)
+{
+    if (midi_cc_out == SEND_KNOB && hi > lo)
+        panel_cc_send(102u + slot, ((clamp(value, lo, hi) - lo) * 127 + (hi - lo) / 2) / (hi - lo));
+}
 /* 1.0, GLO > MIDI 2 > SEND CC: a knob turned on the instrument's sound sends the CC that sets it (the map above, and
  * the MACROS' 16..19) on the channel out, when the value it stands for changes: a DAW records the moves and plays them
  * back. A sound loaded sends nothing; a CC received is not sent back */
 static uint32_t cc_of(const param_desc_t *d, int32_t v) { return (uint32_t)(((v - d->min) * 127 + (d->max - d->min) / 2) / (d->max - d->min)); }
-static void cc_out_knob(const int16_t *vp, int32_t old)
+static void cc_out_knob(uint32_t k, const param_desc_t *range, const int16_t *vp, int32_t old)
 {
     track_t *t = &trk[0];
     uint32_t i, cc, q = 0xFFu, q0 = 0;
     int16_t *slot;
     const param_desc_t *d;
-    if (!midi_cc_out || vp < t->p || vp >= t->p + P_COUNT || *vp == old)
+    if (midi_cc_out == SEND_KNOB && *vp != old)
+        panel_cc(k, *vp, range->min, range->max);
+    if (midi_cc_out != SEND_CC || *vp == old)
         return;
     for (i = 0; i < NELEM(MIDI_CC_MAP) + 4u; i++) {
         if (i >= NELEM(MIDI_CC_MAP)) {                /* the macros: CC 16..19 (part_ctl_cc) */
@@ -3230,9 +3258,11 @@ static void cc_out_knob(const int16_t *vp, int32_t old)
             q0 = cc_of(d, old);
         }
         if (q != q0)
-            midi_out_event(0x0Bu | (0xB0u | trk_midi_ch(0)) << 8 | cc << 16 | q << 24);
+            panel_cc_send(cc, q);
     }
 }
+#else
+#define panel_cc(k,v,l,h) ((void)0)
 #endif
 
 /* MIDI clock in (GLO > SYSTEM > SYNC = USB or TRS; after Felucca 1.0's midi_clock.c, from contributions by

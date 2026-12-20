@@ -314,7 +314,7 @@ int main(int argc, char **argv)
         to_page(FAM_GLO, "MIDI 2");
         frames(20);
         encs[panel.enc[EN_K2]] = 1; frame();
-        ok = midi_cc_out == 1u;
+        ok = midi_cc_out == SEND_CC;
         go_home(); frames(2);
         to_page(FAM_ENV, "ENV");
         frames(20);
@@ -330,13 +330,26 @@ int main(int argc, char **argv)
         check(mo_r == mo_w && trk[0].p[P_REL] == 30, "a CC received sets the sound, nothing is sent back");
         to_page(FAM_GLO, "MIDI 2");
         frames(20);
-        encs[panel.enc[EN_K2]] = -1; frame();
+        encs[panel.enc[EN_K2]] = 1; frame();
         mo_r = mo_w;
         go_home(); frames(2);
         to_page(FAM_ENV, "ENV");
         frames(20);
         encs[panel.enc[EN_K4]] = 1; frame();
-        check(!midi_cc_out && mo_r == mo_w, "SEND OFF (the default): the knobs send nothing");
+        check(midi_cc_out == SEND_OFF && mo_r == mo_w, "SEND OFF: the knobs send nothing");
+        midi_cc_out = SEND_KNOB;
+        encs[panel.enc[EN_K4]] = 1; frame();
+        check(mo_w == mo_r + 1 && (midi_out_q[mo_r % MQ] >> 16) == (105u | (uint32_t)trk[0].p[P_REL] << 8),
+              "ENV RELEASE sends only CC105 in KNOB mode");
+        go_home(); frames(2);
+        for (unsigned k = 0; k < 4; k++) {
+            int16_t *vp;
+            const param_desc_t *d = home_param(k, &vp);
+            mo_r = mo_w;
+            encs[panel.enc[EN_K1 + k]] = *vp == d->max ? -1 : 1; frame();
+            check(mo_w == mo_r + 1 && (midi_out_q[mo_r % MQ] >> 16) == ((102u + k) | cc_of(d, *vp) << 8),
+                  "HOME sends the physical knob CC and scaled value");
+        }
         usb.config = 0;
         /* BREATH (an EWI player's comment): CC 2 the volume, and the aftertouch */
         midi_in(0xB0u, 2, 0); frames(2);

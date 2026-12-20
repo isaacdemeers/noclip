@@ -1,3 +1,111 @@
+# NOCLIP pour le M-VAVE FM-1
+
+NOCLIP est une version personnalisée de [Clipper 1.3.1](https://github.com/isod89/clipper-fm1), issue de SLOOP et Felucca. Elle ajoute la lecture audio par USB, un mixeur à deux sources et des raccourcis sur le clavier du FM-1. Le synthétiseur conserve les 23 moteurs de Clipper, les effets, l’arpégiateur et le séquenceur. Licence [GPL-3.0](LICENSE).
+
+[Commandes](#commandes) · [Mixeur](#mixeur-audio) · [Installation](#installer-noclip-sur-mac) · [Détails audio](docs/usb-playback.md) · [Documentation Clipper](#documentation-clipper)
+
+## Commandes
+
+| Commande | Fonction |
+| --- | --- |
+| Dernière touche noire à droite (Fa♯5) | Maintenir pour activer SHIFT. Une flèche apparaît en haut à droite. Cette touche physique ne joue plus de note. |
+| SHIFT + SELECT | Régler le tempo uniquement sur l’écran principal HOME. |
+| SELECT seul | Sur HOME, envoi MIDI seul. Dans une famille de pages, parcourir les sous-pages. Dans le menu système, changer de section. |
+| SHIFT + GLO | Ouvrir le mixeur depuis l’écran de jeu. Relâcher les touches pour régler les niveaux. |
+| GLO seul | Hors mixeur, accès habituel aux pages globales et aux commandes de jeu par appui long. |
+| HOME ou SHIFT + GLO dans le mixeur | Revenir à la page précédente. |
+| ENV, LFO, FX, SEL, EDIT, GLO, SAVE, ARP ou SEQ dans le mixeur | Passer directement à la page du bouton choisi. GLO seul ouvre les réglages globaux. |
+| SHIFT + autres touches noires | Réservées pour de futures commandes. Les touches pressées avec SHIFT restent silencieuses jusqu’à leur relâchement, même si SHIFT est relâché en premier. |
+
+La touche SHIFT s’allume dès l’appui. Dans le mixeur, SHIFT et GLO restent allumées après relâchement. Ce rappel lumineux ne verrouille pas le clavier en mode SHIFT. Quand on quitte le mixeur, la LED suit la page choisie.
+
+Les touches blanches restent jouables. Une note noire commencée avant SHIFT garde son relâchement normal. Les notes envoyées par MIDI restent disponibles, y compris Fa♯5.
+
+## Contrôle MIDI par USB
+
+Dans **GLO → MIDI 2 → SEND**, choisir **KNOB** pour piloter un logiciel par MIDI Learn. Le canal se règle dans **GLO → MIDI → OUT**. KNOB est actif par défaut, y compris si MIX2 avait SEND sur OFF. Un ancien réglage CC reste sur CC.
+
+| Commande | CC fixe |
+| --- | --- |
+| KNOB 1, 2, 3 et 4 | 102, 103, 104 et 105 respectivement |
+| MASTER | 106 |
+| SELECT avec ou sans SHIFT | 107 |
+| PRESETS et ALGORITHM pour les sons | 108 et 109 |
+
+SELECT envoie le CC 107 à chaque rotation, y compris dans le mixeur. Sa valeur démarre à 64 et reste entre 0 et 127. SHIFT + SELECT sur HOME envoie le tempo ramené à cette plage, sans modifier la valeur de navigation.
+
+Le numéro suit la commande physique. La valeur suit le réglage de la page, ramené sur 0 à 127. Par exemple, KNOB 1 à 75 % dans le mixeur envoie CC 102 avec la valeur 95. Un changement de page peut donc entraîner un saut de valeur au prochain mouvement. Les emplacements vides et les actions sans valeur comme SAVE restent silencieux.
+
+**CC** conserve les anciens numéros propres aux paramètres compatibles de Clipper. **OFF** coupe l’envoi des CC des commandes. Ces modes ne changent pas la réception MIDI.
+
+## Mixeur audio
+
+![Écran du mixeur NOCLIP avec deux exemples de niveaux](docs/noclip/mixer.png)
+
+| Réglage | Source | Plage | Au démarrage |
+| --- | --- | --- | --- |
+| KNOB 1 · SYNTH | Son interne du FM-1 | 0 à 100 % | 100 % |
+| KNOB 2 · USB | Son envoyé par l’ordinateur | 0 à 100 % | 100 % |
+| MASTER | Volume général de la sortie locale | Potentiomètre physique | Position du potentiomètre |
+
+Les deux réglages restent actifs après fermeture du mixeur et reviennent à 100 % au redémarrage. À 100 %, le gain est unitaire. Pour mieux entendre l’ordinateur, baisse SYNTH en laissant USB à 100 %. Si le mélange sature, baisse les deux niveaux.
+
+### Envoyer du son depuis un Mac
+
+1. Relier le FM-1 par un câble USB de données. Baisser MASTER avant le premier essai.
+2. Dans **Réglages Système → Son → Sortie**, choisir **Clipper**. Le nom USB reste celui de Clipper.
+3. Lancer la lecture sur le Mac et monter progressivement MASTER. Le curseur macOS et la sourdine agissent sur la source USB.
+4. Si la sortie manque, vérifier **HOME maintenu → AUDIO → USB SERIAL → OFF**, puis redémarrer le FM-1.
+
+Le flux est stéréo PCM 16 bits à 44,1 ou 48 kHz. La lecture arrive directement dans le mixage local, après les effets du synthé. L’enregistrement USB conserve le son du synthé avant les deux réglages du mixeur. Le Mac ne reçoit donc pas sa propre lecture en retour.
+
+## Interface
+
+- Logo NOCLIP au démarrage et police Terminus d’origine.
+- Fond noir pur `#000000`. Les quatre colonnes utilisent dans l’ordre le vert menthe `#00F89C`, l’abricot `#FFC410`, le corail `#FF3830` et le cyan `#00D4FF`, converties au format RGB565 de l’écran.
+- Flèche SHIFT intégrée au bandeau pour éviter le clignotement pendant le réglage du tempo.
+- Le bandeau inférieur conserve les pas du séquenceur et la page à droite. La zone gauche est libre pour de futures informations.
+
+## Installer NOCLIP sur Mac
+
+**Sauvegarder ses données avant toute mise à jour.** L’installateur public de Clipper distribue la version d’origine. Pour NOCLIP, utiliser l’installateur local généré avec le firmware de ce dépôt.
+
+Avec Docker Desktop lancé, Python et Pillow, la chaîne de compilation JieLi et le SDK AC79 installés selon [BUILDING.md](BUILDING.md), exécuter depuis la racine du dépôt dans le terminal de VS Code. Les commandes supposent un environnement Python local dans `.venv`.
+
+```sh
+export PATH="$HOME/.docker/bin:$PWD/.venv/bin:$PATH"
+sh build.sh &&
+python3 web/make_site.py build/felucca.fwsc 1.3.1-NOCLIP-UI7 build/noclip-site &&
+python3 -m http.server 8767 --bind 127.0.0.1 --directory build/noclip-site
+```
+
+Ouvrir [l’installateur local](http://127.0.0.1:8767/webapp/installer/) dans Chrome ou Edge, vérifier le nom de la version, autoriser MIDI SysEx et choisir **Installer**. Garder le câble branché jusqu’au redémarrage. Si la machine ne démarre plus, la récupération peut nécessiter un [FM-1 Transporter](https://github.com/kurogedelic/FM-1-transporter).
+
+## Évolution de NOCLIP
+
+- **SHIFT** a introduit le logo personnalisé, le modificateur et son indicateur. L’essai de DM Mono a été annulé.
+- **USB TEST 1 à 3** ont ajouté la lecture stéréo, le volume macOS, la sourdine, SHIFT + SELECT, puis corrigé la réception des paquets et le clignotement de SHIFT.
+- **USB4 et USB5** ont séparé la lecture du mixage, retiré les diagnostics temporaires, introduit les quatre couleurs et simplifié le bandeau. Les gains fixes de 75 % puis 150 % ont servi aux essais.
+- **MIX1** remplace le gain fixe par deux niveaux indépendants, rétablit le fond noir et la navigation dans les sous-pages, et réserve les autres touches noires pendant SHIFT.
+
+- **UI7** arrondit les curseurs et leurs indicateurs. Les [graduations FX](docs/noclip/fx-ui7.png) et celles du mixeur tiennent sur une seule colonne à gauche, avec un trait tous les 2 % et un repère long tous les 10 %. Le bas du mixeur affiche les notes programmées et suit la lecture par groupes de 16 pas.
+- **UI6** place les graduations à gauche des curseurs du mixeur et des [pages FX](docs/noclip/fx-ui6.png). Les pourcentages ont 100 traits avec un repère plus long tous les 10 %. Les sélecteurs ont un trait par choix. Les échelles denses sont décalées en quinconce.
+- **UI5** anime les curseurs FX et du mixeur avec un ralentissement progressif. Les valeurs, le son et les CC MIDI réagissent immédiatement. Chaque page s’ouvre directement sur ses réglages.
+- **UI4** rétablit le bandeau compact avec icône, nom et valeur sur les [neuf pages FX](docs/noclip/fx-ui4.png). Les curseurs de 12 pixels remplacent les petites jauges horizontales. Le mixeur reprend cette présentation.
+- **UI3** applique les curseurs verticaux aux [neuf pages FX](docs/noclip/fx.png). Chaque commande reste alignée sur sa colonne. Le mixeur conserve le retour par HOME sans afficher « HOME BACK ».
+- **UI2** rétablit l’affichage précédent de MASTER. Dans le mixeur, les curseurs verticaux, leurs libellés et les pourcentages sont centrés sur les colonnes 1 et 2. [Aperçu des trois écrans](docs/noclip/ui2.png)
+- **UI1** renforce la saturation, aligne le nom du son à gauche sur HOME et affiche les curseurs verticalement dans MASTER et le mixeur. [Aperçu des trois écrans](docs/noclip/ui1.png)
+- **MIDI2** active le CC 107 avec et sans SHIFT et augmente le contraste des quatre couleurs sur fond noir.
+- **MIDI1** ajoute les CC fixes, limite SHIFT + SELECT à HOME et retire le texte ARP du bandeau. HOLD reste visible quand il est actif.
+- **MIX2** ajoute les témoins SHIFT et GLO et le passage direct du mixeur aux autres pages.
+
+## Documentation Clipper
+
+Les notes d’origine ci-dessous décrivent Clipper. Les commandes, couleurs et instructions d’installation propres à NOCLIP figurent ci-dessus.
+
+<details>
+<summary>Afficher le manuel et l’historique de Clipper 1.3.1 en anglais</summary>
+
 <p align="center"><img src="assets/logo/clipper-logo.png" alt="Clipper" width="460"></p>
 
 <p align="center"><b>A deep synthesizer firmware for the M-VAVE FM-1.</b><br>
@@ -293,3 +401,5 @@ The voices are a build option: 8 (the default, as SLOOP), 12 or 16 (`INSTALL-CLI
 - The supersaw follows Adam Szabo's analysis of the JP-8000. The FM6 engine is msfa (Dexed), and PHYS comes from DaisySP and Mutable Instruments Rings: see [LICENSING.md](LICENSING.md).
 
 M-VAVE, FM-1 and the other product names in this file are trademarks of their respective owners. Clipper is not affiliated with them.
+
+</details>

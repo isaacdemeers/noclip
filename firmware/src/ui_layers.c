@@ -514,10 +514,12 @@ UI_SMALL static void layer_knobs(uint32_t layer)
                 pattern_length(t, s);
             else if (k == 2u)
                 pattern_transpose(t, s);
+            if (k == 1) panel_cc(k, t->p[P_SLEN], 1, NSTEP);
             break;
         case LY_ROLL:
             if (k == 0u)
                 song.g[G_ROLL] = (int16_t)clamp(song.g[G_ROLL] + s, 0, 4);
+            if (!k) panel_cc(k, song.g[G_ROLL], 0, 4);
             break;
         case LY_STEP:
             if (ui.step_held) {                         /* SOUND / NOTE  LEVEL  RATCHET  NUDGE */
@@ -541,6 +543,21 @@ UI_SMALL static void layer_knobs(uint32_t layer)
                 if ((uint32_t)ui.step_page * 16u >= trk_len(t))
                     ui.step_page = (uint8_t)((trk_len(t) - 1u) / 16u);
             }
+#if CLIPPER_SYNTH
+            if (ui.step_held) {
+                uint32_t idx = (ui.step_page * 16u + __builtin_ctz(ui.step_held)) % NSTEP;
+                step_t *st = &t->step[idx];
+                if (!k) panel_cc(k, st->note[0], 0, 127);
+                if (k == 1) panel_cc(k, step_vel_shown(st), 1, 127);
+                if (k == 2) panel_cc(k, st->rat & 3u, 0, 3);
+                if (k == 3) panel_cc(k, t->micro[idx], MICRO_MIN, MICRO_MAX);
+            } else {
+                if (!k) panel_cc(k, pen_note[0], 0, 127);
+                if (k == 1) panel_cc(k, t->p[P_SDIV], 0, NDIV_STEP - 1);
+                if (k == 2) panel_cc(k, t->p[P_SSWING], 0, 100);
+                if (k == 3) panel_cc(k, t->p[P_SLEN], 1, NSTEP);
+            }
+#endif
             break;
         case LY_SCALE:
             if (k == 0u) {
@@ -557,12 +574,17 @@ UI_SMALL static void layer_knobs(uint32_t layer)
             } else if (!is_drum(t)) {
                 t->p[P_TRANS] = (int16_t)clamp(t->p[P_TRANS] + s, -24, 24);
             }
+            if (!k) panel_cc(k, t->p[P_CHORD], 0, 5);
+            if (k == 1) panel_cc(k, t->p[P_SCALE], 0, NSCALES - 1);
+            if (k == 2) panel_cc(k, t->p[P_QUANT], 0, 2);
+            if (k == 3) panel_cc(k, t->p[P_TRANS], -24, 24);
             break;
         case LY_MIX: {
             int16_t *lv = k == TRK_DRUM ? &song.g[G_DRLVL] : &trk[k].p[P_LEVEL];
             if (CLIPPER_SYNTH && k)
                 break;                                      /* (Clipper: KNOB 1 the sound's LEVEL, the others nothing) */
             *lv = (int16_t)clamp(*lv + accel(EN_K1 + k, s, 127), 0, 127);
+            panel_cc(k, *lv, 0, 127);
             break;
         }
         default:

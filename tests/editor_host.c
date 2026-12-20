@@ -35,8 +35,7 @@ static uint32_t fm1_ticks(void) { return fm1_ms * 1000u * 24u; }
 static int32_t fm1_enc_take(uint32_t e) { int32_t s = encs[e]; encs[e] = 0; return s; }
 static uint8_t fm1_led[16], fm1_led_dim[16], fm1_led_bg[16];
 static volatile uint16_t fm1_led_bg_ns;
-#define FM1_NCOL 16u
-static const int8_t FM1_KEYMAP[5][16];
+#include "../firmware/hal/fm1_keymap.h"
 static void fm1_led_key(uint32_t id, int on) { (void)id; (void)on; }
 static uint32_t edges_btn, notes_seen;
 static uint32_t fm1_input_edges(int x) { uint32_t e = edges_btn; (void)x; edges_btn = 0; return e; }
@@ -59,6 +58,7 @@ static uint32_t scope_w;
 #include "../firmware/src/ui_menu.c"
 #include "../firmware/src/ui_input.c"
 /* ---- felucca.c's flash part, on the RAM image (as hal/fm1_flash.h: ranges, one page a program) */
+#include "../firmware/hal/fm1_flash_id.h"
 #define FL_DATA_LO 0x00097000u
 #define FL_DATA_HI 0x000E0000u
 #define FL_GLOB_LO 0x000FC000u

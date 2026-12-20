@@ -221,7 +221,10 @@ UI_SMALL static void ui_leds(void)
         led_pos_init();
         ready = 1;
     }
-    led_put(nl, panel.btn[ui.layer != LY_PLAY ? LAYER_BTN[ui.layer] : cur_btn()],
+    if (monitor_open)
+        led_put(nl, panel.btn[B_GLO], 1);
+    else
+        led_put(nl, panel.btn[ui.layer != LY_PLAY ? LAYER_BTN[ui.layer] : cur_btn()],
             ly_lock == LY_PLAY || ((fm1_ms / 300u) & 1u) != 0u || (fm1_in.buttons & ly_bit[ly_lock % LY_COUNT]) != 0u);   /* locked: blinks */
     led_put(nl, panel.btn[B_PLAY], play_led() || (song.playing && !song.rec && ft_on) ||
                                       (ci_on && ci_u % BEAT_U < BEAT_U / 4u));   /* (the count-in's beats) */
@@ -234,9 +237,12 @@ UI_SMALL static void ui_leds(void)
         led_put(nl, panel.btn[B_OCTDN], song.octave < 0);
         led_put(nl, panel.btn[B_OCTUP], song.octave > 0);
     }
-    keys = keys_lit();
-    guide = (keys_guide() | keys_notes_dim()) & ~keys;
-    back = lights_keys_mask() & ~keys & ~guide;
+    uint32_t shift_key = 1u << (FM1_SHIFT_ID - 14u);
+    keys = keys_lit() & ~shift_key;
+    if (fm1_in.shift || monitor_open)
+        keys |= shift_key;
+    guide = (keys_guide() | keys_notes_dim()) & ~keys & ~shift_key;
+    back = lights_keys_mask() & ~keys & ~guide & ~shift_key;
     for (k = 0; k < 27u; k++) {
         led_put(nl, 14u + k, (int)((keys >> k) & 1u));
         led_put(dl, 14u + k, (int)((guide >> k) & 1u));
@@ -340,6 +346,7 @@ UI_SMALL static void note_sheet_knob(uint32_t slot, int32_t steps)
     uint32_t row = ui.sheet - 1u;
     if (slot == 0u) {
         ui.sheet = (uint8_t)(1 + clamp((int32_t)row + steps, 0, 5));
+        panel_cc(slot, ui.sheet, 1, 6);
         return;
     }
     if (slot != 1u)
@@ -373,6 +380,10 @@ UI_SMALL static void note_sheet_knob(uint32_t slot, int32_t steps)
     default:
         break;
     }
+    if (row == 0) panel_cc(slot, !!(st->flags & SF_SLIDE), 0, 1);
+    if (row == 1) panel_cc(slot, t->micro[ui.cursor], MICRO_MIN, MICRO_MAX);
+    if (row == 2) panel_cc(slot, step_fill(t, ui.cursor), 0, 2);
+    if (row == 3) panel_cc(slot, ui.cursor, 0, NSTEP - 1);
     sync_reload = 1;
 }
 UI_SMALL static void note_sheet_do(void)                        /* OCT+ tapped in the sheet */
@@ -452,6 +463,12 @@ UI_SMALL static void step_edit(uint32_t slot, int32_t steps)
         }
         break;
     }
+    if (!slot) panel_cc(slot, ui.cursor, 0, NSTEP - 1);
+    else if (step_on(st)) {
+        if (slot == 1) panel_cc(slot, st->note[ui.note_k], 0, 127);
+        if (slot == 2) panel_cc(slot, note_span(t, ui.cursor), 1, NSTEP);
+        if (slot == 3) panel_cc(slot, note_force(st, ui.note_k), 0, 4);
+    }
 }
 
 /* a new project: every track empty, the default sounds, 90 BPM (TOOLS > NEW) */
@@ -502,10 +519,16 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     if (pg->graph == GR_BROWSE) {                         /* KNOB 1: one preset, KNOB 2: the engine filter (1.0) */
         if (slot == 0u && !is_drum(TSEL)) {
             br_step(steps);
+#if CLIPPER_SYNTH
+            uint32_t pos, count = br_count(&pos);
+            panel_cc(slot, pos, 0, (int32_t)count - 1);
+#endif
         } else if (slot == 1u && !is_drum(TSEL)) {
             br_filter_step(steps > 0 ? 1 : -1);
+            panel_cc(slot, br_eng == BR_ALL ? 0 : br_eng + 1, 0, NENGINES + 1);
         } else if (slot == 3u && !is_drum(TSEL)) {          /* (0.7) KNOB 4: FAV, right adds the sound, left removes it */
             fav_toggle(steps > 0);
+            panel_cc(slot, fav_has(fav_key()), 0, 1);
         }
         return;
     }
@@ -513,6 +536,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         static const char *const UP_GO[3] = {"LOAD", "ERASE", "SAVE"};
         if (slot == 0u) {
             ui.uslot = (uint8_t)clamp((int32_t)ui.uslot + steps, 0, UP_SLOTS - 1);
+            panel_cc(slot, ui.uslot, 0, UP_SLOTS - 1);
             ui.arm = 0;
             return;
         }
@@ -536,7 +560,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     {
         int32_t old = *vp;
         *vp = (int16_t)v;
-        cc_out_knob(vp, old);                             /* (1.0) GLO > MIDI 2 > SEND CC */
+        cc_out_knob(slot, d, vp, old);                             /* (1.0) GLO > MIDI 2 > SEND CC */
     }
 #else
     *vp = (int16_t)v;
@@ -939,6 +963,7 @@ UI_SMALL static void rec_knobs(void)
     uint32_t empty = (uint32_t)project_empty(), tempo = !empty || rec_tempo;
     if ((s = panel_enc(EN_K1)) != 0 && empty) {
         rec_tempo = (uint8_t)(s > 0);
+        panel_cc(0, rec_tempo, 0, 1);
         settings_later = 1;
         ui.hot_col = 0, ui.hot_t = 40;
     }
@@ -951,15 +976,18 @@ UI_SMALL static void rec_knobs(void)
             for (i = 2; i >= 0; i--) if (LENS[i] < len) { to = LENS[i]; break; }
         }
         t->p[P_SLEN] = (int16_t)to;
+        panel_cc(1, to, 16, 64);
         ui.hot_col = 1, ui.hot_t = 40;
     }
     if ((s = panel_enc(EN_K3)) != 0 && tempo) {
         rec_count = (uint8_t)(s > 0);
+        panel_cc(2, rec_count, 0, 1);
         settings_later = 1;
         ui.hot_col = 2, ui.hot_t = 40;
     }
     if ((s = panel_enc(EN_K4)) != 0) {                 /* (2.7) QUANT: right ON, left OFF (the timing kept as nudges) */
         rec_quant_off = (uint8_t)(s < 0);
+        panel_cc(3, !rec_quant_off, 0, 1);
         settings_later = 1;
         ui.hot_col = 3, ui.hot_t = 40;
     }
@@ -1057,6 +1085,56 @@ UI_SMALL static void ui_input(void)
             menu_input(pressed);
         return;
     }
+#if CLIPPER_SYNTH
+    /* Consume navigation until release, even if Shift comes up first. */
+    uint32_t glo = ly_bit[LY_MIX];
+    monitor_consumed &= fm1_in.buttons;
+    if ((pressed & glo) && fm1_in.shift) {
+        monitor_consumed |= glo;
+        layer_unlock();
+        monitor_open = !monitor_open;
+        ui.force = 1;
+        enc_drop();
+        return;
+    }
+    if (monitor_open) {
+        /* Select the requested family directly. In particular EDIT from a
+         * mixer over NOTES must not perform the NOTES delete action. */
+        for (uint32_t fam = 0; fam < FAM_COUNT; fam++) {
+            uint32_t label = FAM_BTN[fam], bit = 1u << panel.btn[label];
+            if (label == B_HOME || !(pressed & bit))
+                continue;
+            monitor_consumed |= bit;
+            monitor_open = 0;
+            vis_on = 0;
+            if (cur_fam() != fam)
+                open_family(fam);
+            ui.force = 1;
+            enc_drop();
+            return;
+        }
+        if (home == BT_TAP || (fm1_in.buttons & (1u << panel.btn[B_HOME]))) {
+            monitor_open = 0;
+            ui.home_t0 |= 2u; /* suppress HOME tap on release */
+            ui.force = 1;
+        } else {
+            for (k = 0; k < MON_COUNT; k++) {
+                s = panel_enc(EN_K1 + k);
+                if (s) {
+                    monitor_pct[k] = (uint8_t)clamp(monitor_pct[k] + s, 0, 100);
+                    panel_cc(k, monitor_pct[k], 0, 100);
+                }
+            }
+        }
+        enc_hold |= (1u << EN_K1) | (1u << EN_K2);
+        enc_drop();
+        return;
+    }
+    if (monitor_consumed) {
+        enc_drop();
+        return;
+    }
+#endif
     if (!on_notes_page())
         ui.sheet = 0;                                   /* (1.0: the sheet is the NOTES page's) */
     layered = layers_input(notes, &pressed, home);
@@ -1070,10 +1148,14 @@ UI_SMALL static void ui_input(void)
     holds_input(pressed, fm1_ms);
     pressed &= ~((on_song_page() ? 0u : 1u << panel.btn[B_REC]) | (1u << panel.btn[B_SAVE]));
     if (layered || ui.hold_kind) {                      /* a layer / a hold: the rest waits */
-        if ((s = panel_enc(EN_SELECT)) != 0) {           /* (the tempo always) */
+#if CLIPPER_SYNTH
+        panel_enc(EN_SELECT);
+#else
+        if ((s = panel_enc(EN_SELECT)) != 0) {
             song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), GP[G_BPM].min, GP[G_BPM].max);
             ui.bpm_t = 40;
         }
+#endif
         panel_enc(EN_ALGO);                             /* (track and sound wait: no jump afterwards) */
         panel_enc(EN_PRESET);
         if (ui.hold_kind)
@@ -1190,10 +1272,17 @@ UI_SMALL static void ui_input(void)
             br_step(s);                                 /* (1.0: the PRESETS page: its engine filter) */
         else if (total)
             preset_go((uint32_t)(((int32_t)cur + s % (int32_t)total + (int32_t)total) % (int32_t)total));
+#if CLIPPER_SYNTH
+        cur = preset_pos(&total);
+        panel_cc(6, cur, 0, (int32_t)total - 1);
+#endif
     }
 #if CLIPPER_SYNTH
-    if ((s = panel_enc(EN_ALGO)) != 0 && (ui.home || cur_page()->graph == GR_BROWSE))
-        preset_kind_jump(s);                            /* Clipper: ALGORITHM, the kind of sound (BASS, KEYS, PAD...) */
+    if ((s = panel_enc(EN_ALGO)) != 0 && (ui.home || cur_page()->graph == GR_BROWSE)) {
+        preset_kind_jump(s);
+        uint32_t total, pos = preset_pos(&total), kind = kind_at(pos);
+        panel_cc(7, kind == 0xFEu ? 0 : kind == 0xFFu ? NELEM(BANK_KIND) + 1 : kind + 1, 0, NELEM(BANK_KIND) + 1);
+    }                            /* Clipper: ALGORITHM, the kind of sound (BASS, KEYS, PAD...) */
 #else
     if ((s = panel_enc(EN_ALGO)) != 0 && !ft_on)     /* ALGORITHM: the selected track, on every page (not in a take) */
         track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
@@ -1205,11 +1294,24 @@ UI_SMALL static void ui_input(void)
         for (k = 0; k < 4u; k++)
             panel_enc(EN_K1 + k);
     }
+#if CLIPPER_SYNTH
+    if (fm1_in.shift && ui.home && !ui.home_t0 && !vis_shown() && !ci_on && !rec_wait && !ft_on) {
+        /* Emit the actual tempo instead of a second navigation CC. */
+        if ((s = panel_enc_read(EN_SELECT)) != 0) {
+            const param_desc_t *d = &GP[G_BPM];
+            song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), d->min, d->max);
+            panel_cc(5, song.g[G_BPM], d->min, d->max);
+            ui.bpm_t = 40;
+        }
+    } else if ((s = panel_enc(EN_SELECT)) != 0 && !fm1_in.shift && !ui.home && !rec_wait && !ft_on)
+        page_walk(s);
+#else
     if ((s = panel_enc(EN_SELECT)) != 0 && (rec_wait || ft_on || !page_walk(s))) {   /* SELECT: the pages of the
                                                      * family shown, else (and on the REC screen) the tempo */
         song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), GP[G_BPM].min, GP[G_BPM].max);
         ui.bpm_t = 40;                              /* the header's BPM lights up; no message over the header */
     }
+#endif
     for (k = 0; k < 4u; k++) {
         const page_t *pg = cur_page();
         int16_t *hv;
@@ -1226,7 +1328,7 @@ UI_SMALL static void ui_input(void)
             int32_t old = *vp;
             *vp = (int16_t)clamp(*vp + accel(EN_K1 + k, s, d->names ? 0 : d->max - d->min), d->min, d->max);
 #if CLIPPER_SYNTH
-            cc_out_knob(vp, old);                     /* (1.0) CC OUT */
+            cc_out_knob(k, d, vp, old);                     /* (1.0) CC OUT */
 #endif
             (void)old;
             if (!is_drum(TSEL) && p_lockable(ENGINES[TSEL->eng_req % NENGINES]->macro[k & 3u]))

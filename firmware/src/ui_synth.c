@@ -46,7 +46,7 @@ static const char *const N_MIN_CH[17] = {"OMNI", "1", "2", "3", "4", "5", "6", "
                                          "15", "16"};
 static const char *const N_MBEND[25] = {"AUTO", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                         "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24"};
-static const char *const N_MCCO[] = {"OFF", "CC"};   /* (5 characters a value: "IN+OUT" did not fit) */
+static const char *const N_MCCO[] = {"KNOB", "CC", "OFF"};   /* (5 characters a value: "IN+OUT" did not fit) */
 static const char *const N_MBRTH[] = {"OFF", "VOL", "V+AT"};
 _Static_assert(X_MIN == 50 && X_MOUT == 51 && X_MBEND == 52 && X_MCCO == 55 && X_MBRTH == 56, "params.c PAGES: MIDI's ids");
 static param_desc_t xd_sound = {"SOUND", F_INT, 0, 0, 0, 0, 0};   /* (its range: the list's length, syn_desc) */
@@ -600,7 +600,7 @@ UI_SMALL static const param_desc_t *syn_desc(uint32_t id, int16_t **valp)
     case X_MBEND: xv[X_MBEND] = (int16_t)(midi_bend % 25u); *valp = &xv[X_MBEND]; break;
     case X_MLOCAL: xv[X_MLOCAL] = !midi_local_off; *valp = &xv[X_MLOCAL]; break;
     case X_MPROG: xv[X_MPROG] = !midi_pc_off; *valp = &xv[X_MPROG]; break;
-    case X_MCCO: xv[X_MCCO] = midi_cc_out != 0u; *valp = &xv[X_MCCO]; break;
+    case X_MCCO: xv[X_MCCO] = midi_cc_out; *valp = &xv[X_MCCO]; break;
     case X_MBRTH: xv[X_MBRTH] = (int16_t)(midi_breath % 3u); *valp = &xv[X_MBRTH]; break;
     case X_QVAL:                                      /* (0.8) the selected step of the selected lane */
         xv[X_QVAL] = TSEL->ms[clamp(xv[X_QLANE], 1, 4) - 1][clamp(xv[X_QSTEP], 1, 16) - 1];
@@ -764,7 +764,7 @@ UI_SMALL static void syn_changed(uint32_t id, int16_t *vp)
         settings_later = 1;
         break;
     case X_MCCO:
-        midi_cc_out = *vp != 0;
+        midi_cc_out = (uint8_t)*vp;
         settings_later = 1;
         break;
     case X_MBRTH:

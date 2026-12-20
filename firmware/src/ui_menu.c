@@ -208,26 +208,33 @@ UI_SMALL static void menu_close(void)
 /* item i: a knob turned s (> 0 right, < 0 left), or 0: OCT+ (steps round, toggles, or opens) */
 UI_SMALL static void mi_set(uint32_t i, int32_t s)
 {
+    uint32_t k = mi_row(i);
+    (void)k;
     switch (i) {
     case MI_COLOR:                                     /* both ways round; OCT+ the next */
         settings.palette = (settings.palette + (s < 0 ? NPALETTES - 1u : 1u)) % NPALETTES;
         palette_set(settings.palette);
+        panel_cc(k, settings.palette, 0, NPALETTES - 1);
         break;
     case MI_ZOOM:
     case MI_LOWCUT: {                                  /* right ON, left OFF; OCT+ toggles */
         uint32_t *v = i == MI_LOWCUT ? &settings.lowcut : &settings.zoom;
         *v = s > 0 ? 1u : s < 0 ? 0u : !*v;
         fx_lowcut = (uint8_t)(settings.lowcut != 0);
+        panel_cc(k, *v, 0, 1);
         break;
     }
     case MI_USB:                                       /* right FULL, left MASTER */
         usb_full = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !usb_full);
+        panel_cc(k, usb_full, 0, 1);
         break;
     case MI_SERIAL:
         usb_serial = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !usb_serial);
+        panel_cc(k, usb_serial, 0, 1);
         break;
     case MI_ACCEL:                                     /* (0.7) right ON, left OFF; OCT+ toggles */
         knob_accel_off = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !knob_accel_off);
+        panel_cc(k, !knob_accel_off, 0, 1);
         break;
     case MI_RATE:                                      /* (0.7) AUTO, 44.1, 48 (stops at the ends); OCT+ steps round */
         if (s > 0 && usb_rate < 2u)
@@ -236,18 +243,22 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
             usb_rate--;
         else if (!s)
             usb_rate = (uint8_t)((usb_rate + 1u) % 3u);
+        panel_cc(k, usb_rate, 0, 2);
         break;
     case MI_ADV:                                       /* (1.0) right ON, left OFF; OCT+ toggles */
         step_adv_off = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !step_adv_off);
+        panel_cc(k, !step_adv_off, 0, 1);
         break;
     case MI_CLKOUT:                                    /* (0.7) right ON, left OFF; OCT+ toggles */
         clk_out = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !clk_out);
+        panel_cc(k, clk_out, 0, 1);
         break;
     case MI_CPU1:                                      /* (0.7) right ON, left OFF; OCT+ toggles: live (the next block) */
         cpu1_off = (uint8_t)(s > 0 ? 0u : s < 0 ? 1u : !cpu1_off);
         cpu1_units = cpu1_off ? 0 : -1;
         if (!cpu1_off && !cpu1_on())                   /* (core 1 starts at power-on only) */
             ui_message("AT THE NEXT POWER-ON");
+        panel_cc(k, !cpu1_off, 0, 1);
         break;
 #if CLIPPER_SYNTH
     case MI_MPE:                                       /* OFF, then the bend range; OCT+ steps round */
@@ -258,10 +269,12 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
         else if (!s)
             mpe_mode = (uint8_t)((mpe_mode + 1u) % MPE_MODES);
         mpe_reset();
+        panel_cc(k, mpe_mode, 0, MPE_MODES - 1);
         break;
 #endif
     case MI_NOTES:
         lights_notes = (uint8_t)(s > 0 ? 1u : s < 0 ? 0u : !lights_notes);
+        panel_cc(k, lights_notes, 0, 1);
         break;
     case MI_LIGHTS:
     case MI_KEYS: {                                    /* brighter / dimmer (stops at the ends); OCT+ steps round */
@@ -275,6 +288,7 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
             *v = (uint8_t)((*v + 1u) % n);
         if (i == MI_KEYS && lights_keys && !lights_lvl)
             lights_lvl = LIGHTS_LOW;                   /* keys lit need a level: the lowest */
+        panel_cc(k, *v, 0, n - 1);
         break;
     }
     case MI_PANEL:                                     /* actions: OCT+ only */

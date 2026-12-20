@@ -265,6 +265,18 @@ static void fm1_main(void)
                 uint32_t k10;
                 knob += (a * 16 - knob) / 8;
                 k10 = (uint32_t)(knob / 16);
+#if CLIPPER_SYNTH
+                /* Ignore the initial filter ramp and ADC jitter near a CC boundary. */
+                static int32_t last = -1;
+                int32_t raw = (int32_t)k10;
+                if (last < 0) {
+                    if (raw - a <= 2 && a - raw <= 2)
+                        last = raw >> 3;
+                } else if (raw < last * 8 - 3 || raw >= last * 8 + 11) {
+                    last = clamp(raw >> 3, 0, 127);
+                    panel_cc(4, last, 0, 127);
+                }
+#endif
                 song.master_q12 = (k10 * k10) >> 8;            /* 0 .. ~4096 */
             }
         }

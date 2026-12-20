@@ -13,7 +13,7 @@ They are settings of the FM-1: they stay after a power-off, whatever sound is lo
 | MIDI | **BEND** | AUTO, 1..24 | The pitch bend range in semitones. AUTO: the HYBRID patch's own range, ±2 on the other engines. RPN 0 sets it too. |
 | MIDI | **LOCAL** | ON, OFF | OFF: the keys only go out on MIDI, the sound plays what comes in (a DAW sending the track back to Clipper: no doubled notes). CC 122 sets it too. |
 | MIDI 2 | **PROG** | ON, OFF | Program changes load sounds (ON, the default) or are ignored. |
-| MIDI 2 | **SEND** | OFF, CC | CC: turning a knob sends the CC that sets it (the CCs below), so a DAW records the moves and plays them back. OFF (the default): nothing is sent. |
+| MIDI 2 | **SEND** | KNOB, CC, OFF | KNOB (NOCLIP default) sends CC 102–105 for knobs 1–4, 106 for MASTER, 107 for SELECT on every page (starts at 64, bounded to 0–127, SHIFT on HOME sends scaled tempo instead), 108 for preset and 109 for sound category. Values follow the assigned range scaled to 0–127. CC: turning a knob sends the CC that sets it (the CCs below), so a DAW records the moves and plays them back. OFF disables these messages. |
 | MIDI 2 | **EWI** | OFF, VOL, V+AT | For a breath controller (an EWI, a TEC, a Yamaha BC with an adapter) sending CC 2. VOL: the breath is the volume (0 silent, 127 as set). V+AT: the aftertouch too, so the MOD page's AT destination (CUT: the filter opens as you blow; VIB, WAH, TREM) and the matrix's AT source follow it. OFF (the default): CC 2 does nothing. Set the sound's VOICE to MONO or LEGATO, with a little GLIDE. |
 
 GLO > SYSTEM keeps the rest: **MIDI** (what goes out: the keys only, or the sequencer and arp too), **SYNC** (the clock: internal, USB, TRS), **IN** (NOTES, or CLOCK: the notes ignored). MENU > MIDI has **CLOCK OUT**. MENU > SYSTEM has **MPE**.
@@ -60,7 +60,7 @@ A CC sets its value as the knob would: 0..127 over the whole range, 64 the middl
 | Message | When |
 |---|---|
 | Note on / off | The keys (always, on OUT), and the sequencer and the arpeggiator with GLO > SYSTEM > MIDI = SEQ. |
-| Control change | With MIDI 2 > SEND = CC: a knob turned on a value the CCs above set (EDIT, ENV, FX..., and the HOME knobs), when the value it stands for changes. A sound loaded sends nothing, and a CC received is never sent back. |
+| Control change | KNOB sends the fixed physical controls above over USB. With MIDI 2 > SEND = CC: a knob turned on a value the CCs above set (EDIT, ENV, FX..., and the HOME knobs), when the value it stands for changes. A sound loaded sends nothing, and a CC received is never sent back. |
 | Clock, start, stop | MENU > MIDI > CLOCK OUT (USB). |
 | Identity reply | To an identity request. |
 

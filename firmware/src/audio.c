@@ -32,6 +32,13 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
 #if FELUCCA_UAC
     uac_tap(usb_full_now ? usb_out : out, n);           /* the USB audio input: the master output, or at full level */
 #endif
+    monitor_synth(out, n);
+#if FELUCCA_UAC
+    /* Capture precedes both local faders to prevent loopback. */
+    static int32_t usb_pcm[2u * CTL];
+    if (play_read(usb_pcm, n))
+        play_mix(out, usb_pcm, n, song.master_q12);
+#endif
     for (i = 0; i < n; i++) {
         if (i & 1u)
         {
@@ -65,6 +72,7 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
         }
 #if FELUCCA_UAC
         uac_render_start();
+        play_start();
         usb_full_now = (uint8_t)(usb_full && uac.feed);  /* menu USB AUDIO = FULL, while the computer records */
 #endif
         for (b = 0; b < HALF_FRAMES; b += CTL)

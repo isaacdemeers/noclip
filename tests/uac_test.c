@@ -44,6 +44,7 @@ static void test_descriptors(void)
     const uint8_t *c, *dv;
     uint16_t cl, dl;
     uint32_t total, n, off, nif = 0, i;
+    int feature = 0, speaker = 0, headphones = 0, playback = 0, playfmt = 0, adaptive = 0, freq = 0;
     int lens_ok = 1, eps_ok = 1, ac_ok = 0, it_ok = 0, ot_ok = 0, asg_ok = 0, fmt_ok = 0, iso_ok = 0, csep_ok = 0;
     int alt0_ok = 0, iad_ok = 1, midi_ok = 0, dup_ok = 1, coll_ok = 0;
     uint8_t seen_if[16] = {0}, if_class[16] = {0}, if_sub[16] = {0};
@@ -67,7 +68,7 @@ static void test_descriptors(void)
     }
 
     check("device descriptor: 18 bytes, type 1, EP0 64", dv[0] == 18 && dv[1] == 1 && dv[7] == 64);
-    check("bcdDevice bumped for the audio input at 44.1 / 48 kHz (x.2x)", (dv[12] & 0xF0u) == 0x20u && dv[13] == 3);
+    check("bcdDevice bumped for the audio input at 44.1 / 48 kHz (x.8x)", (dv[12] & 0xF0u) == 0x80u && dv[13] == 3);
     check(CDC_SHOWN ? "device class misc / IAD (EF 02 01)" : "device class 0 (per interface)",
           CDC_SHOWN ? dv[4] == 0xEF && dv[5] == 2 && dv[6] == 1 : dv[4] == 0);
     check("configuration: type 2, wTotalLength = the bytes sent", c[1] == 2 && total == n);
@@ -89,10 +90,10 @@ static void test_descriptors(void)
             iad_n++;
             if (d[0] != 8 || d[2] + d[3] > 16)
                 iad_ok = 0;
-            if (iad_n == 1 && !(d[2] == 0 && d[3] == 3 && d[4] == 1))
-                iad_ok = 0;                            /* audio: IF 0..2 */
-            if (iad_n == 2 && !(d[2] == 3 && d[3] == 2 && d[4] == 2))
-                iad_ok = 0;                            /* CDC: IF 3..4 */
+            if (iad_n == 1 && !(d[2] == 0 && d[3] == 4 && d[4] == 1))
+                iad_ok = 0;                            /* audio: IF 0..3 */
+            if (iad_n == 2 && !(d[2] == 4 && d[3] == 2 && d[4] == 2))
+                iad_ok = 0;                            /* CDC: IF 4..5 */
             break;
         case 4:
             if (cur_if >= 0 && got_eps != cur_neps)
@@ -113,6 +114,8 @@ static void test_descriptors(void)
             break;
         case 5:
             got_eps++;
+            if (d[2] == 4)
+                adaptive = cur_if == PLAY_IF && cur_alt == 1 && d[3] == 9 && le16(d+4) == 196 && d[6] == 1;
             if (d[2] == 0x84) {
                 iso_ok = d[0] == 9 && d[3] == 0x05 && le16(d + 4) == UA_MAXF * 4u && le16(d + 4) <= 1023u &&
                          d[6] == 1 && cur_alt == 1 && if_sub[cur_if] == 2;
@@ -133,13 +136,25 @@ static void test_descriptors(void)
                     ncoll = d[7];
                     for (i = 0; i < ncoll && i < sizeof coll; i++)
                         coll[i] = d[8 + i];
+                } else if (d[2] == 2 && d[3] == 3) {
+                    speaker = le16(d+4) == 0x101 && d[7] == 2;
+                } else if (d[2] == 3 && d[3] == 4) {
+                    headphones = le16(d+4) == 0x302 && d[7] == PLAY_FU;
+                } else if (d[2] == 6) {
+                    feature = d[0] == 10 && d[3] == PLAY_FU && d[4] == 3 && d[5] == 1 &&
+                              d[6] == 3 && !d[7] && !d[8];
                 } else if (d[2] == 2) {
                     it_ok = d[0] == 12 && d[3] == 1 && d[7] == 2 && le16(d + 8) == 3u && le16(d + 4) != 0x0101u;
                 } else if (d[2] == 3) {
                     ot_ok = d[0] == 9 && d[3] == 2 && le16(d + 4) == 0x0101u && d[7] == 1;
                 }
             } else if (if_class[cur_if] == 1 && if_sub[cur_if] == 2) {   /* audio streaming */
-                if (d[2] == 1)
+                if (cur_if == PLAY_IF && d[2] == 1)
+                    playback = d[3] == 3 && le16(d+5) == 1;
+                else if (cur_if == PLAY_IF && d[2] == 2)
+                    playfmt = d[0] == 14 && d[4] == 2 && d[5] == 2 && d[6] == 16 &&
+                              d[7] == 2 && le16(d+8) == 44100 && le16(d+11) == 48000;
+                else if (d[2] == 1)
                     asg_ok = d[0] == 7 && d[3] == 2 && le16(d + 5) == 1u;
                 else if (d[2] == 2)
                     fmt_ok = d[0] == 14 && d[3] == 1 && d[4] == 2 && d[5] == 2 && d[6] == 16 && d[7] == 2 &&
@@ -147,7 +162,8 @@ static void test_descriptors(void)
             }
             break;
         case 0x25:
-            if (d[2] == 1 && if_sub[cur_if] == 2)
+            if (cur_if == PLAY_IF) freq = d[3] == 1;
+            else if (d[2] == 1 && if_sub[cur_if] == 2)
                 csep_ok = d[0] == 7 && (d[3] & 1u);
             break;
         }
@@ -155,13 +171,13 @@ static void test_descriptors(void)
     }
     if (cur_if >= 0 && got_eps != cur_neps)
         eps_ok = 0;
-    coll_ok = ncoll == 2;
+    coll_ok = ncoll == 3 && coll[2] == PLAY_IF;
     for (i = 0; i < ncoll && i < sizeof coll; i++)
         if (coll[i] >= 16 || if_class[coll[i]] != 1 || (if_sub[coll[i]] != 2 && if_sub[coll[i]] != 3))
             coll_ok = 0;
 
     check("descriptor lengths add up to wTotalLength", lens_ok && off == n);
-    check("bNumInterfaces = the interfaces present", c[4] == nif && nif == (CDC_SHOWN ? 5u : 3u));
+    check("bNumInterfaces = the interfaces present", c[4] == nif && nif == (CDC_SHOWN ? 6u : 4u));
     check("each interface setting has bNumEndpoints endpoints", eps_ok);
     check("endpoint addresses unique", dup_ok);
     check("AC header: UAC 1.00, length 8 + collection", ac_ok);
@@ -174,8 +190,10 @@ static void test_descriptors(void)
     check("type I format: 2 ch, 2-byte subframe, 16 bit, 44100 and 48000 Hz (2.5)", fmt_ok);
     check("EP 0x84: isochronous async, 196 B (49 frames), every frame, alt 1", iso_ok && UA_MAXF == 49u);
     check("CS endpoint: sampling frequency control", csep_ok);
+    check("master mute and volume on USB playback", feature);
+    check("adaptive host playback, stereo PCM to headphones", speaker && headphones && playback && playfmt && adaptive && freq);
     check("MIDI bulk endpoints 0x01 / 0x81 unchanged", midi_ok == 2);
-    snprintf(name, sizeof name, "IADs: %s", CDC_SHOWN ? "audio IF 0-2, CDC IF 3-4" : "none");
+    snprintf(name, sizeof name, "IADs: %s", CDC_SHOWN ? "audio IF 0-3, CDC IF 4-5" : "none");
     check(name, iad_ok && iad_n == (CDC_SHOWN ? 2 : 0));
 }
 
@@ -477,6 +495,81 @@ static void test_ring48(void)
           cons_rep == 0 && uac.underruns + uac.overruns == base);
 }
 
+static void test_playback(void)
+{
+    int32_t out[HALF_FRAMES * 2], pcm[HALF_FRAMES * 2];
+    uint32_t packet[UA_MAXF];
+    for (unsigned mode = 0; mode < 2; mode++) {
+        unsigned acc = 0, frames = 0, ok = 1;
+        play_reset(1);
+        play_48 = mode;
+        play_packet(packet, 5);
+        play_packet(packet, UAC_MAXP + 4);
+        check("invalid packet lengths ignored", !play_w);
+        for (unsigned i = 0; i < UA_MAXF; i++) packet[i] = 0xE0004000u;
+        for (unsigned ms = 0; ms < 30000; ms++) {
+            acc += mode ? 48000 : 44100;
+            play_packet(packet, 4 * (acc / 1000));
+            acc %= 1000;
+            frames += 441176;
+            if (frames >= HALF_FRAMES * 10000) {
+                frames -= HALF_FRAMES * 10000;
+                play_start();
+                memset(out, 0, sizeof out);
+                if (play_read(pcm, HALF_FRAMES)) {
+                    if (pcm[0] != 16384 || pcm[1] != -8192) ok = 0;
+                    play_mix(out, pcm, HALF_FRAMES, 4096);
+                }
+                if (ms > 20 && (!play_running || out[0] != 16384 || out[1] != -8192 ||
+                                play_w - play_r >= PLAY_N)) ok = 0;
+            }
+        }
+        check(mode ? "48k stereo playback with clock drift" : "44.1k stereo playback with clock drift", ok);
+        check("volume range and resolution", play_control(2, 0x82) == -64*256 &&
+              !play_control(2, 0x83) && play_control(2, 0x84) == 256);
+        play_reset(1);
+        for (int k = 0; k < 18; k++) play_packet(packet, 44*4);
+        play_start();
+        check("read PCM independently of monitor", play_read(pcm, 160) && pcm[0] == 16384 && pcm[1] == -8192);
+        play_volume(-6 * 256);
+        memset(out, 0, sizeof out);
+        play_mix(out, pcm, 160, 4096);
+        check("-6 dB playback and readback", out[318] > 8192 && out[318] < 8240 &&
+              play_control(2, 0x81) == -1536);
+        play_mute = 1;
+        for (int k = 0; k < 320; k++) out[k] = 77;
+        play_mix(out, pcm, 160, 4096);
+        check("mute keeps the synth audible", play_control(1, 0x81) && out[318] == 77 && out[319] == 77);
+        play_mute = 0;
+        play_volume(0);
+        memset(out, 0, sizeof out);
+        play_mix(out, pcm, 160, 2048);
+        check("half MASTER scales playback", out[318] == 8192 && out[319] == -4096);
+        out[0] = 32000; out[1] = -32000;
+        play_mix(out, pcm, 1, 2048);
+        check("loud mix saturates without wrapping", out[0] == 32767 && out[1] == -32768);
+        monitor_pct[MON_USB] = 0;
+        for (int k = 0; k < 320; k++) out[k] = 117;
+        play_mix(out, pcm, 160, 4096);
+        check("USB fader zero preserves synth", out[318] == 117 && out[319] == 117);
+        monitor_pct[MON_USB] = 100;
+        monitor_pct[MON_SYNTH] = 0;
+        monitor_synth(out, 160);
+        play_mix(out, pcm, 160, 4096);
+        check("synth fader zero preserves USB", out[318] == 16384 && out[319] == -8192);
+        monitor_pct[MON_SYNTH] = 50;
+        monitor_synth(out, 160);
+        check("synth fader 50 percent", out[318] == 8192 && out[319] == -4096);
+        monitor_pct[MON_SYNTH] = 100;
+        monitor_synth(out, 160);
+        play_reset(0);
+        play_start();
+        out[0] = 12;
+        if (play_read(pcm, 1)) play_mix(out, pcm, 1, 4096);
+        check("stopped playback leaves synth alone", out[0] == 12 && !play_running);
+    }
+}
+
 int main(void)
 {
     printf("-- USB audio input, CDC %s\n", T_CDC == 2 ? "built in, USB SERIAL OFF" : T_CDC ? "on" : "off");
@@ -485,6 +578,7 @@ int main(void)
     test_rate();
     test_resampler();
     test_ring48();
+    test_playback();
     printf(fails ? "UAC TEST FAILED (%d)\n" : "uac: all ok\n", fails);
     return fails != 0;
 }

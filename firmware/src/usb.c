@@ -8,7 +8,9 @@
  * VID 0x1209 / PID 0x0001 is the pid.codes test id.
  * FELUCCA_CDC=1 adds a CDC-ACM serial function (IAD composite: EP2 notify,
  * EP3 bulk data) for the console in console.c.
- * FELUCCA_UAC=1 adds a USB audio input (UAC1, class compliant): the master
+ * FELUCCA_UAC=1 adds duplex UAC1 audio. EP4 OUT receives stereo PCM for
+ * local monitoring (usb_playback.c), after capture taps the master
+ * output. EP4 IN sends the master
  * output as 16-bit stereo at 44.1 kHz on an isochronous asynchronous IN
  * endpoint (EP4), so a computer can record the FM-1 over the cable. audio.c
  * fills a ring (uac_render_start, uac_tap); uac_service sends one packet per
@@ -172,34 +174,38 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
 }
 
 /* ------------------------------------------------------- descriptors --- */
-/* interfaces: 0 audio control, 1 MIDI streaming, 2 audio streaming (FELUCCA_UAC), then CDC's two.
- * bcdDevice: 3.00 MIDI, +0.01 CDC, +0.10 the audio input, +0.20 more with 48 kHz (2.5) (hosts cache descriptors
- * per version) */
-#define CDC_IF (2 + FELUCCA_UAC)
+/* Interfaces: audio control, MIDI, optional capture and playback, optional CDC pair.
+ * bcdDevice 3.70 / 3.80 / 3.90 for 44.1 / both / 48 kHz, +0.01 for CDC. */
+#define PLAY_IF 3u
+#define PLAY_FU 5u
+#define CDC_IF (2 + 2 * FELUCCA_UAC)
 #define UAC_AS_IF 2u
-#define CFG_LEN (101 + 74 * FELUCCA_CDC + 74 * FELUCCA_UAC + 3 * FELUCCA_UAC_48K)
-#define USB_NIF (2 + FELUCCA_UAC + 2 * FELUCCA_CDC)
+#define CFG_LEN (101 + 74 * FELUCCA_CDC + 158 * FELUCCA_UAC + 6 * FELUCCA_UAC_48K)
+#define USB_NIF (2 + 2 * FELUCCA_UAC + 2 * FELUCCA_CDC)
 #if FELUCCA_CDC
 static const uint8_t DEV_DESC[18] = {18, 1, 0x00, 0x02, 0xEF, 0x02, 0x01, 64, 0x09, 0x12, 0x01, 0x00,
-                                     0x01 + 0x10 * (FELUCCA_UAC + FELUCCA_UAC_48K), 0x03, 1, 2, 0, 1};   /* misc/IAD */
+                                     0x01 + 0x10 * (7 * FELUCCA_UAC + FELUCCA_UAC_48K), 0x03, 1, 2, 0, 1};   /* misc/IAD */
 static const uint8_t CFG_DESC[] = {
     9, 2, CFG_LEN & 0xFF, CFG_LEN >> 8, USB_NIF, 1, 0, 0x80, 50,
-    8, 0x0B, 0, 2 + FELUCCA_UAC, 1, 1, 0, 0,            /* IAD: audio + MIDI (IF 0-1, 0-2) */
+    8, 0x0B, 0, 2 + 2 * FELUCCA_UAC, 1, 1, 0, 0,            /* IAD: audio + MIDI (IF 0-1, 0-2) */
 #else
 #ifndef FELUCCA_USB_PID
 #define FELUCCA_USB_PID 0x0001   /* the update loader is 0x0002 */
 #endif
 static const uint8_t DEV_DESC[18] = {18, 1, 0x10, 0x01, 0, 0, 0, 64, 0x09, 0x12, FELUCCA_USB_PID & 0xFF,
-                                     FELUCCA_USB_PID >> 8, 0x00 + 0x10 * (FELUCCA_UAC + FELUCCA_UAC_48K), 0x03,
+                                     FELUCCA_USB_PID >> 8, 0x00 + 0x10 * (7 * FELUCCA_UAC + FELUCCA_UAC_48K), 0x03,
                                      1, 2, 0, 1};
 static const uint8_t CFG_DESC[] = {
     9, 2, CFG_LEN & 0xFF, CFG_LEN >> 8, USB_NIF, 1, 0, 0x80, 50,
 #endif
     9, 4, 0, 0, 0, 1, 1, 0, 0,
 #if FELUCCA_UAC
-    10, 0x24, 1, 0x00, 0x01, 31, 0, 2, 1, UAC_AS_IF,    /* AC header 1.00: MIDI + audio streaming */
+    11, 0x24, 1, 0x00, 0x01, 63, 0, 3, 1, UAC_AS_IF, PLAY_IF,    /* AC header 1.00: MIDI + audio streaming */
     12, 0x24, 2, 1, 0x03, 0x06, 0, 2, 0x03, 0x00, 0, 0, /* input terminal 1: line, 2 ch (L R) */
     9, 0x24, 3, 2, 0x01, 0x01, 0, 1, 0,                 /* output terminal 2: USB streaming, from 1 */
+    12, 0x24, 2, 3, 1, 1, 0, 2, 3, 0, 0, 0,             /* USB playback */
+    10, 0x24, 6, PLAY_FU, 3, 1, 3, 0, 0, 0,                   /* feature 5: master mute and volume */
+    9, 0x24, 3, 4, 2, 3, 0, PLAY_FU, 0,                       /* headphones */
 #else
     9, 0x24, 1, 0x00, 0x01, 9, 0, 1, 1,
 #endif
@@ -225,6 +231,17 @@ static const uint8_t CFG_DESC[] = {
 #endif
     9, 5, 0x84, 0x05, UAC_MAXP & 0xFF, UAC_MAXP >> 8, 1, 0, 0,   /* EP4 IN isochronous async, 1 ms */
     7, 0x25, 1, 0x01, 0, 0, 0,                          /* CS endpoint: sampling frequency control */
+    9, 4, PLAY_IF, 0, 0, 1, 2, 0, 0,                  /* IF3 audio streaming, alt 0: no bandwidth */
+    9, 4, PLAY_IF, 1, 1, 1, 2, 0, 0,                  /* alt 1: the stream */
+    7, 0x24, 1, 3, 1, 0x01, 0x00,                       /* AS general: terminal 3, delay 1, PCM */
+#if FELUCCA_UAC_48K
+    14, 0x24, 2, 1, 2, 2, 16, 2, 0x44, 0xAC, 0x00, 0x80, 0xBB, 0x00,   /* type I: 2 ch, 16 bit, 44100 / 48000 */
+#else
+    11, 0x24, 2, 1, 2, 2, 16, 1, UAC_RATE & 0xFF, (UAC_RATE >> 8) & 0xFF, UAC_RATE >> 16,
+                                                        /* type I: 2 ch, 16 bit, one rate */
+#endif
+    9, 5, 0x04, 0x09, UAC_MAXP & 0xFF, UAC_MAXP >> 8, 1, 0, 0,   /* EP4 OUT isochronous adaptive, 1 ms */
+    7, 0x25, 1, 0x01, 0, 0, 0,                          /* CS endpoint: sampling frequency control */
 #endif
 #if FELUCCA_CDC
     8, 0x0B, CDC_IF, 2, 2, 2, 1, 0,                     /* IAD: CDC ACM (IF 2-3, 3-4) */
@@ -249,7 +266,7 @@ typedef char cfg_len_ok[sizeof CFG_DESC == CFG_LEN ? 1 : -1];
  * are loaded first), so the host sees one device from the start */
 static uint8_t usb_cdc_on;
 static const uint8_t DEV_DESC_PLAIN[18] = {18, 1, 0x10, 0x01, 0, 0, 0, 64, 0x09, 0x12, 0x01, 0x00,
-                                           0x00 + 0x10 * (FELUCCA_UAC + FELUCCA_UAC_48K), 0x03, 1, 2, 0, 1};
+                                           0x00 + 0x10 * (7 * FELUCCA_UAC + FELUCCA_UAC_48K), 0x03, 1, 2, 0, 1};
 #define CFG_PLAIN_LEN (CFG_LEN - 74)                    /* without the audio IAD (8) and the CDC block (66) */
 static uint8_t cfg_plain[CFG_PLAIN_LEN];
 static const uint8_t *cfg_plain_get(void)
@@ -314,7 +331,7 @@ static void rate_desc(const uint8_t **d, uint16_t *l, int cfg)
             continue;
         }
         memcpy(q, p, p[0]);
-        if (usb_rate_mode == 1u && p[0] == 9u && p[1] == 5u && p[2] == 0x84u) {   /* 46 frames at most */
+        if (usb_rate_mode == 1u && p[0] == 9u && p[1] == 5u && (p[2] & 0x7Fu) == 4u) {   /* 46 frames at most */
             q[4] = (uint8_t)((46u * 4u) & 0xFFu);
             q[5] = (uint8_t)((46u * 4u) >> 8);
         }
@@ -408,6 +425,22 @@ static uint32_t sie_rd(uint32_t r)
 }
 
 #if FELUCCA_UAC
+#include "usb_playback.c"
+static uint32_t ep4rx[257]; /* full-speed ISO maximum plus DMA padding */
+static void play_config(uint8_t alt)
+{
+    fm1_usb_ep4_rxbuf(ep4rx);
+    sie_wr(S_INDEX, 4);
+    sie_wr(S_RXMAXP, 0xFF);
+    sie_wr(S_RXCSR1, 0x90);
+    sie_wr(S_RXCSR2, 0);
+    sie_wr(S_RXCSR1, 0);
+    sie_wr(S_RXCSR2, 0x40); /* RXCSRP_ISOCHRONOUS */
+    uint32_t rx = sie_rd(S_INTRRX1E);
+    sie_wr(S_INTRRX1E, alt ? rx | 0x10u : rx & ~0x10u);
+    play_reset(alt);
+}
+
 static void uac_ep4_reset(void)                         /* drop a queued packet; isochronous mode */
 {
     sie_wr(S_INDEX, 4);
@@ -439,13 +472,19 @@ static void uac_stream(uint32_t alt)                    /* SET_INTERFACE, config
 /* SET_CUR sampling frequency (any time: before or after SET_INTERFACE; a bus reset or a new configuration go
  * back to 44.1). 48 kHz when built with it and asked for (the nearer of the two), else 44.1. A change restarts
  * the stream: silence packets until the next render primes the ring at the new rate. */
-static void uac_rate_set(uint32_t hz)
+static uint8_t rate48(uint32_t hz)
 {
     uint8_t r48 = (uint8_t)(FELUCCA_UAC_48K && hz >= (UAC_RATE + 48000u) / 2u);
 #if FELUCCA_UAC_48K
     if (usb_rate_mode == 1u || usb_rate_mode == 2u)
         r48 = (uint8_t)(usb_rate_mode == 2u);           /* (menu USB RATE: the one rate described) */
 #endif
+    return r48;
+}
+
+static void uac_rate_set(uint32_t hz)
+{
+    uint8_t r48 = rate48(hz);
     if (r48 == uac.r48)
         return;
     uac.go = 0;
@@ -489,6 +528,7 @@ static void ep1_config(void)
     cdc.rx_pend = 1;                                    /* look once: a packet may already wait */
 #endif
 #if FELUCCA_UAC
+    play_config(0);
     fm1_usb_ep4_txbuf(ep4tx);
     sie_wr(S_INDEX, 4);
     sie_wr(S_TXMAXP, 0xFF);
@@ -580,10 +620,27 @@ static void ep0_service(void)
     }
 #endif
 #if FELUCCA_UAC
+    if (uac.e0_rx == 3 || uac.e0_rx == 4) {
+        uint32_t len = uac.e0_rx - 2u;
+        uac.e0_rx = 0;
+        if (sie_rd(S_COUNT0) != len)
+            goto stall;
+        if (len == 1)
+            play_mute = ep0buf[0] != 0;
+        else
+            play_volume((int16_t)(ep0buf[0] | ep0buf[1] << 8));
+        goto ack;
+    }
     if (uac.e0_rx) {                                    /* SET_CUR sampling frequency: 3 bytes, Hz */
         uac.rate_sets++;
-        if (sie_rd(S_COUNT0) >= 3u)
-            uac_rate_set(ep0buf[0] | (uint32_t)ep0buf[1] << 8 | (uint32_t)ep0buf[2] << 16);
+        if (sie_rd(S_COUNT0) >= 3u) {
+            uint32_t hz = ep0buf[0] | (uint32_t)ep0buf[1] << 8 | (uint32_t)ep0buf[2] << 16;
+            if (uac.e0_rx == 2) {
+                play_48 = rate48(hz);
+                play_reset(play_alt);
+            } else
+                uac_rate_set(hz);
+        }
         uac.e0_rx = 0;
         goto ack;
     }
@@ -620,6 +677,8 @@ static void ep0_service(void)
 #if FELUCCA_UAC
         if (usb.config != 1u)
             uac_stream(0);
+        play_reset(0);
+        play_48 = rate48(UAC_RATE);
         uac_rate_set(UAC_RATE);                         /* a new configuration starts at 44.1 */
 #endif
         goto ack;
@@ -633,6 +692,10 @@ static void ep0_service(void)
         return;
     case 0x010B:                                        /* SET_INTERFACE: alt 0 (alt 1 for the audio stream) */
 #if FELUCCA_UAC
+        if (s[4] == PLAY_IF && wvalue <= 1u && usb.config) {
+            play_config((uint8_t)wvalue);
+            goto ack;
+        }
         if (s[4] == UAC_AS_IF && wvalue <= 1u && usb.config) {
             uac_ep4_reset();
             uac_stream(wvalue);
@@ -644,9 +707,9 @@ static void ep0_service(void)
         goto stall;
     case 0x810A:
 #if FELUCCA_UAC
-        if (s[4] == UAC_AS_IF) {
+        if (s[4] == UAC_AS_IF || s[4] == PLAY_IF) {
             static uint8_t alt;
-            alt = uac.alt;
+            alt = s[4] == PLAY_IF ? play_alt : uac.alt;
             e0_send(&alt, 1, wlength);
             return;
         }
@@ -660,7 +723,7 @@ static void ep0_service(void)
         uint32_t ep = s[4] & 0x0Fu, last = 1u;
 #endif
 #if FELUCCA_UAC
-        if (wvalue == 0 && s[4] == 0x84u)
+        if (wvalue == 0 && (s[4] & 0x7Fu) == 4u)
             goto ack;                                   /* isochronous: no halt, no toggle */
 #endif
         if (wvalue != 0 || ep > last)
@@ -693,11 +756,34 @@ static void ep0_service(void)
         goto ack;
 #endif
 #if FELUCCA_UAC
+    case 0x2101: /* SET_CUR on the playback feature unit */
+    case 0xA181: /* GET_CUR, GET_MIN, GET_MAX, GET_RES */
+    case 0xA182:
+    case 0xA183:
+    case 0xA184: {
+        static uint8_t reply[2];
+        uint16_t value;
+        if (s[4] != 0 || s[5] != PLAY_FU || s[2] != 0 ||
+            (s[3] != 1 && s[3] != 2) || (s[3] == 1 && s[1] > 0x81))
+            goto stall;
+        if (s[1] == 1) {
+            if (wlength != s[3])
+                goto stall;
+            uac.e0_rx = 2 + s[3]; /* mute: one byte, volume: two */
+            sie_wr(S_CSR0, 0x40);
+            return;
+        }
+        value = (uint16_t)play_control(s[3], s[1]);
+        reply[0] = (uint8_t)value;
+        reply[1] = (uint8_t)(value >> 8);
+        e0_send(reply, s[3], wlength);
+        return;
+    }
     case 0x2201:                                        /* SET_CUR, endpoint: sampling frequency */
-        if (s[4] != 0x84u || s[3] != 1u)
+        if ((s[4] & 0x7Fu) != 4u || s[3] != 1u)
             goto stall;
         if (wlength) {
-            uac.e0_rx = 1;
+            uac.e0_rx = s[4] == 4u ? 2 : 1;
             sie_wr(S_INDEX, 0);
             sie_wr(S_CSR0, 0x40);                       /* the 3 bytes follow */
             return;
@@ -710,10 +796,10 @@ static void ep0_service(void)
 #if FELUCCA_UAC_48K
         static const uint8_t RATE48[3] = {48000u & 0xFF, (48000u >> 8) & 0xFF, 48000u >> 16};
 #endif
-        if (s[4] != 0x84u || s[3] != 1u)
+        if ((s[4] & 0x7Fu) != 4u || s[3] != 1u)
             goto stall;
 #if FELUCCA_UAC_48K
-        if (s[1] == 0x81u ? uac.r48 != 0u : s[1] == 0x83u ? usb_rate_mode != 1u : usb_rate_mode == 2u) {
+        if (s[1] == 0x81u ? (s[4] == 4u ? play_48 : uac.r48) != 0u : s[1] == 0x83u ? usb_rate_mode != 1u : usb_rate_mode == 2u) {
                                                         /* CUR: the rate now; MAX 48 (44.1 in USB RATE 44.1);
                                                          * MIN 44.1 (48 in USB RATE 48) */
             e0_send(RATE48, 3, wlength);
@@ -1202,6 +1288,20 @@ static uint32_t uac_packet(uint32_t *d)
 static void uac_service(void)
 {
     uint32_t csr, n;
+    if (usb.up && usb.config && play_alt) {
+        sie_wr(S_INDEX, 4);
+        csr = sie_rd(S_RXCSR1);
+        if (csr & 1u) {
+            n = sie_rd(S_RXCOUNT1) | (sie_rd(S_RXCOUNT2) << 8);
+            fm1_usb_rx_sync();
+            if (!(csr & 8u))
+                play_packet(ep4rx, n);
+            /* AC79 usb_g_ep_read: release DMA with FlushFIFO, keep ISO
+             * selected. Clearing RxPktRdy alone can leave RX stalled. */
+            sie_wr(S_RXCSR1, (csr & ~0x64u) | 0x10u);
+            sie_wr(S_RXCSR2, 0x40);
+        }
+    }
     if (!usb.up || !usb.config || !uac.alt)
         return;
     sie_wr(S_INDEX, 4);
@@ -1290,6 +1390,8 @@ static void usb_poll(void)                              /* TIMER5 ISR, 2 kHz */
 #if FELUCCA_UAC
         uac.e0_rx = 0;
         uac_stream(0);
+        play_reset(0);
+        play_48 = rate48(UAC_RATE);
         uac_rate_set(UAC_RATE);
 #endif
         fm1_usb_ep0_buf(ep0buf);
