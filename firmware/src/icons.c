@@ -29,7 +29,7 @@ typedef struct {
 static const icon_map_t ICON_MAP[] = {
     /* track: ENV, LFO, destinations */
     {"LVL", ICON_LEVEL}, {"ATK", ICON_ATTACK}, {"DEC", ICON_DECAY}, {"SUS", ICON_SUSTAIN},
-    {"REL", ICON_RELEASE}, {"FLT", ICON_CUTOFF}, {"PIT", ICON_PITCH}, {"SHP", ICON_SHAPE},
+    {"REL", ICON_RELEASE}, {"LP", ICON_CUTOFF}, {"HP", ICON_CUTOFF}, {"FLT", ICON_CUTOFF}, {"PIT", ICON_PITCH}, {"SHP", ICON_SHAPE},
     {"FX", ICON_MOD}, {"RATE", ICON_RATE}, {"WAVE", ICON_WAVE}, {"PHS", ICON_PHASE},
     {"FADE", ICON_FADE}, {"AMP", ICON_LEVEL},
     /* arp, scale, pattern */

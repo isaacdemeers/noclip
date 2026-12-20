@@ -171,7 +171,7 @@ static uint32_t glyph(const felucca_font_t *f, uint32_t ch)
 }
 
 /* text, alpha-blended onto black with colour c; returns the end x */
-static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
+static int32_t cv_text_rows(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c, uint32_t first, uint32_t last)
 {
     uint16_t ramp[16];
     uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u, a;
@@ -184,7 +184,7 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
         gd = f->data + f->off[gi];
         if (f->bits == 1u) {                           /* on / off pixels: full colour where a bit is set */
             uint32_t sw = w >> f->sh;
-            for (gy = 0; gy < f->h; gy++)
+            for (gy = first; gy < last; gy++)
                 for (gx = 0; gx < w; gx++) {
                     uint32_t i = (gy >> f->sh) * sw + (gx >> f->sh);
                     if ((gd[i >> 3] >> (7u - (i & 7u))) & 1u)
@@ -194,7 +194,7 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
             continue;
         }
         bpr = ((w >> f->sh) + 1u) / 2u;
-        for (gy = 0; gy < f->h; gy++)
+        for (gy = first; gy < last; gy++)
             for (gx = 0; gx < w; gx++) {
                 uint32_t sx = gx >> f->sh, v = gd[(gy >> f->sh) * bpr + sx / 2u];
                 v = (sx & 1u) ? (v & 15u) : (v >> 4);
@@ -204,6 +204,11 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
         x += f->adv[gi];
     }
     return x;
+}
+
+static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
+{
+    return cv_text_rows(x, y, f, s, c, 0, f->h);
 }
 
 static int32_t text_w(const felucca_font_t *f, const char *s)

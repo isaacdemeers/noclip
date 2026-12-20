@@ -76,7 +76,7 @@ static volatile struct {
     uint8_t raw[FM1_NCOL];       /* last frame, packed rows, 1 = closed */
     uint8_t cnt[FM1_NKEY];
     uint32_t reserved_notes; /* black keys pressed with Shift, until released */
-    uint8_t shift;
+    uint8_t shift; /* bit 0: right, bit 1: left. Either key holds Shift. */
     uint8_t enc_prev[FM1_NENC], enc_last[FM1_NENC];
     uint8_t enc_rest[FM1_NENC];  /* the detent state (0..3) */
     uint16_t enc_still[FM1_NENC]; /* frames since the last state change */
@@ -179,8 +179,9 @@ static void fm1__key(uint32_t id, uint32_t closed)
     volatile uint8_t *c = &fm1_in.cnt[id];
     uint32_t note = id >= 14u, bit = note ? 1u << (id - 14u) : 1u << id;
     uint32_t on = ((note ? (fm1_in.notes | fm1_in.reserved_notes) : fm1_in.buttons) & bit) != 0u;
-    if (id == FM1_SHIFT_ID)
-        on = fm1_in.shift;
+    uint32_t shift_bit = id == FM1_SHIFT_ID ? 1u : id == FM1_SHIFT_LEFT_ID ? 2u : 0u;
+    if (shift_bit)
+        on = (fm1_in.shift & shift_bit) != 0;
     if (!note && (fm1_remote_btn & bit))
         closed = 1;                                /* (2.7) held over MIDI */
     if (closed == on) {                            /* agrees with the state: start over */
@@ -190,12 +191,12 @@ static void fm1__key(uint32_t id, uint32_t closed)
     if (++*c < (on ? FM1_DEB_RELEASE : FM1_DEB_PRESS))
         return;
     *c = 0;
-    if (id == FM1_SHIFT_ID) {
-        fm1_in.shift = !on; /* never emit a note or a sequencer edge */
+    if (shift_bit) {
+        fm1_in.shift ^= shift_bit; /* releasing one keeps the other held */
     } else if (note) {
-        /* Physical black keys F#3..D#5. Latch on the down edge so releasing
+        /* Remaining black keys G#3..D#5. Latch on the down edge so releasing
          * Shift first never retriggers a key. Already playing notes keep their release. */
-        const uint32_t black = 0x52a52au;
+        const uint32_t black = 0x52a528u;
         if (fm1_in.reserved_notes & bit) {
             fm1_in.reserved_notes &= ~bit;
             return;

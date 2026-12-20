@@ -1026,7 +1026,7 @@ UI_SMALL static void side_fill(side2_t *s)                    /* what the side r
     memset(s, 0, sizeof *s);
     r->magic = CLIP_SIDE_MAGIC;
     /* Older builds read rate modulo three. Preserve their channel and CC flag. */
-    r->usb_rate = (uint8_t)(usb_rate % 3u + (midi_cc_out == SEND_OFF ? 3u : 0u));
+    r->usb_rate = panel_rate_flags();
     r->clk_out = (uint8_t)((clk_out != 0u) | (midi_bend % 25u) << 1 | (midi_breath % 3u) << 6);   /* (1.0: bits 1..5
                                                                                             * the bend range, 6..7 EWI) */
     r->flags = (uint8_t)((step_adv_off != 0u) | (midi_out_ch & 15u) << 1 | (midi_local_off != 0u) << 5 |
@@ -1044,13 +1044,12 @@ UI_SMALL static void side_take(const side2_t *s)              /* a side record r
 {
     const clip_side_t *r = &s->a;
     if (r->magic == CLIP_SIDE_MAGIC && r->crc == st_crc32(r, sizeof *r - 4u)) {
-        usb_rate = (uint8_t)(r->usb_rate % 3u);
+        panel_rate_restore(r->usb_rate, r->flags);
         clk_out = (uint8_t)(r->clk_out & 1u);
         midi_bend = (uint8_t)(((r->clk_out >> 1) & 31u) % 25u);
         midi_breath = (uint8_t)((r->clk_out >> 6) % 3u);
         step_adv_off = (uint8_t)(r->flags & 1u);
         midi_local_off = (uint8_t)((r->flags >> 5) & 1u);
-        midi_cc_out = r->usb_rate >= 3u ? SEND_OFF : (r->flags & 64u) ? SEND_CC : SEND_KNOB;
         midi_pc_off = (uint8_t)(r->flags >> 7);
         midi_out_ch = (uint8_t)((r->flags >> 1) & 15u);
         midi_in_ch = (uint8_t)(r->mch <= 16u ? r->mch : 0u);

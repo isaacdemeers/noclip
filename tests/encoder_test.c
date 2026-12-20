@@ -47,13 +47,19 @@ int main(void)
     check("Shift ignores a single sample", !fm1_in.shift);
     for (k = 0; k < 10; k++) fm1__key(39, 1);
     check("F#5 holds Shift without a note", fm1_in.shift && !fm1_in.notes && !fm1_in.notes_pressed);
-    unsigned blacks[] = {1,3,5,8,10,13,15,17,20,22};
-    for (unsigned j = 0; j < 10; j++)
+    for (k = 0; k < FM1_DEB_PRESS; k++) fm1__key(15, 1);
+    for (k = 0; k < FM1_DEB_RELEASE; k++) fm1__key(39, 0);
+    check("F#3 holds Shift after F#5 releases", fm1_in.shift && !fm1_in.notes && !fm1_in.notes_pressed);
+    for (k = 0; k < FM1_DEB_RELEASE; k++) fm1__key(15, 0);
+    check("F#3 releases Shift", !fm1_in.shift);
+    for (k = 0; k < FM1_DEB_PRESS; k++) fm1__key(39, 1);
+    unsigned blacks[] = {3,5,8,10,13,15,17,20,22};
+    for (unsigned j = 0; j < 9; j++)
         for (k = 0; k < FM1_DEB_PRESS; k++) fm1__key(14 + blacks[j], 1);
-    check("Shift reserves all ten black keys", !fm1_in.notes && !fm1_in.notes_pressed);
+    check("Shift reserves the other nine black keys", !fm1_in.notes && !fm1_in.notes_pressed);
     for (k = 0; k < FM1_DEB_PRESS; k++) fm1__key(40, 1);
     for (k = 0; k < FM1_DEB_RELEASE; k++) fm1__key(39, 0);
-    for (unsigned j = 0; j < 10; j++) {
+    for (unsigned j = 0; j < 9; j++) {
         for (k = 0; k < FM1_DEB_PRESS; k++) fm1__key(14 + blacks[j], 1);
         for (k = 0; k < FM1_DEB_RELEASE; k++) fm1__key(14 + blacks[j], 0);
     }

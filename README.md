@@ -8,18 +8,20 @@ NOCLIP est une version personnalisée de [Clipper 1.3.1](https://github.com/isod
 
 | Commande | Fonction |
 | --- | --- |
-| Dernière touche noire à droite (Fa♯5) | Maintenir pour activer SHIFT. Une flèche apparaît en haut à droite. Cette touche physique ne joue plus de note. |
+| Première et dernière touches noires (Fa♯3 et Fa♯5) | Maintenir l’une ou les deux pour activer SHIFT. Ces touches physiques ne jouent plus de note. |
+| SHIFT + rotation de K1 à K4 | Rétablir la valeur par défaut du réglage associé sur HOME ou dans les pages de paramètres. Dans le mixeur, le niveau revient à 100 %. |
 | SHIFT + SELECT | Régler le tempo uniquement sur l’écran principal HOME. |
 | SELECT seul | Sur HOME, envoi MIDI seul. Dans une famille de pages, parcourir les sous-pages. Dans le menu système, changer de section. |
 | SHIFT + GLO | Ouvrir le mixeur depuis l’écran de jeu. Relâcher les touches pour régler les niveaux. |
+| GLO → DISPLAY → ROLL | KNOB 1 vers la gauche pour afficher les chiffres immédiatement (OFF), vers la droite pour les faire défiler (ON par défaut). Le mouvement des curseurs reste fluide. |
 | GLO seul | Hors mixeur, accès habituel aux pages globales et aux commandes de jeu par appui long. |
 | HOME ou SHIFT + GLO dans le mixeur | Revenir à la page précédente. |
 | ENV, LFO, FX, SEL, EDIT, GLO, SAVE, ARP ou SEQ dans le mixeur | Passer directement à la page du bouton choisi. GLO seul ouvre les réglages globaux. |
 | SHIFT + autres touches noires | Réservées pour de futures commandes. Les touches pressées avec SHIFT restent silencieuses jusqu’à leur relâchement, même si SHIFT est relâché en premier. |
 
-La touche SHIFT s’allume dès l’appui. Dans le mixeur, SHIFT et GLO restent allumées après relâchement. Ce rappel lumineux ne verrouille pas le clavier en mode SHIFT. Quand on quitte le mixeur, la LED suit la page choisie.
+Les deux touches SHIFT s’allument dès l’appui sur l’une d’elles. Si les deux sont enfoncées, SHIFT reste actif jusqu’au dernier relâchement. Dans le mixeur, SHIFT et GLO restent allumées après relâchement. Ce rappel lumineux ne verrouille pas le clavier en mode SHIFT. Quand on quitte le mixeur, la LED suit la page choisie.
 
-Les touches blanches restent jouables. Une note noire commencée avant SHIFT garde son relâchement normal. Les notes envoyées par MIDI restent disponibles, y compris Fa♯5.
+Les touches blanches restent jouables. Une note noire commencée avant SHIFT garde son relâchement normal. Les notes envoyées par MIDI restent disponibles, y compris Fa♯3 et Fa♯5.
 
 ## Contrôle MIDI par USB
 
@@ -64,7 +66,11 @@ Le flux est stéréo PCM 16 bits à 44,1 ou 48 kHz. La lecture arrive directemen
 - Logo NOCLIP au démarrage et police Terminus d’origine.
 - Fond noir pur `#000000`. Les quatre colonnes utilisent dans l’ordre le vert menthe `#00F89C`, l’abricot `#FFC410`, le corail `#FF3830` et le cyan `#00D4FF`, converties au format RGB565 de l’écran.
 - Flèche SHIFT intégrée au bandeau pour éviter le clignotement pendant le réglage du tempo.
-- Le bandeau inférieur conserve les pas du séquenceur et la page à droite. La zone gauche est libre pour de futures informations.
+- Le tempo du bandeau apparaît uniquement sur HOME. Les pages de réglage affichent le titre au centre et la pagination en bas à droite. Le point cyan USB a été retiré.
+- Dans MASTER, K1 règle DUST, K2 le passe-bas (LP) et K3 le passe-haut (HP). Dans FX → FILTER, K1 règle LP, K2 HP et K3 le modèle de filtre (MODL). Augmenter LP remet HP à zéro et inversement. À zéro des deux côtés, le filtre est désactivé. MASTER agit sur le mix et FX sur le son avant les effets. Les deux pages sont indépendantes.
+- Les [pages FX](docs/noclip/fx-ux3.png) et les réglages sans graphique dédié utilisent des listes à sélection arrondie, y compris pour ON/OFF, ou des curseurs. Pour les listes, le nombre en haut indique la position parmi les choix. Les valeurs bipolaires partent du centre. Les listes de moins de cinq choix commencent à la deuxième ligne. Le défilement progressif des listes est uniquement visuel.
+- Les deux enveloppes et les trois LFO affichent leurs courbes. Le séquenceur conserve sa grille et son éditeur de notes.
+- Sous les pas du séquenceur, le dernier potentiomètre utilisé et le nom du réglage apparaissent pendant environ une seconde. Exemple dans [REVERB](docs/noclip/reverb.png) avec K2 ROOM SIZE. Les numéros de CC restent masqués. Les libellés sans nom long conservent leur nom court. Dans les menus, les indications d’octave et HOLD reviennent ensuite si elles sont actives.
 
 ## Installer NOCLIP sur Mac
 
@@ -75,7 +81,7 @@ Avec Docker Desktop lancé, Python et Pillow, la chaîne de compilation JieLi et
 ```sh
 export PATH="$HOME/.docker/bin:$PWD/.venv/bin:$PATH"
 sh build.sh &&
-python3 web/make_site.py build/felucca.fwsc 1.3.1-NOCLIP-UI7 build/noclip-site &&
+python3 web/make_site.py build/felucca.fwsc 1.3.1-NOCLIP-UX3 build/noclip-site &&
 python3 -m http.server 8767 --bind 127.0.0.1 --directory build/noclip-site
 ```
 
@@ -88,6 +94,11 @@ Ouvrir [l’installateur local](http://127.0.0.1:8767/webapp/installer/) dans Ch
 - **USB4 et USB5** ont séparé la lecture du mixage, retiré les diagnostics temporaires, introduit les quatre couleurs et simplifié le bandeau. Les gains fixes de 75 % puis 150 % ont servi aux essais.
 - **MIX1** remplace le gain fixe par deux niveaux indépendants, rétablit le fond noir et la navigation dans les sous-pages, et réserve les autres touches noires pendant SHIFT.
 
+- **UX3** ajoute le second SHIFT, le retour aux valeurs par défaut et les commandes LP et HP liées sur chaque page. [Aperçu des écrans](docs/noclip/ux3.png)
+- **UX2** unifie MASTER, anime les [listes](docs/noclip/lists.gif) avec une sélection arrondie et replace la pagination en bas à droite. [Aperçu des écrans](docs/noclip/ux2.png)
+- **UX1** harmonise les [pages de réglage](docs/noclip/ux1.png) et ajoute une aide temporaire sous le séquenceur.
+- **UI9** ajoute [DISPLAY](docs/noclip/display.png) après MIDI 2 dans GLO. Le réglage ROLL est mémorisé par la sauvegarde automatique à l’arrêt. En cas de retour à UI8 avec ROLL sur OFF, vérifier le mode SEND dans MIDI 2.
+- **UI8** ajoute un [compteur à rouleaux au ralenti dans cet aperçu](docs/noclip/counter.gif), une marge de 8 px sur [HOME](docs/noclip/home.png) et une décélération sur les jauges du haut. Les graduations sont purement visuelles. CRUSH suit la position brute même entre deux valeurs nommées. Les crans et l’accélération des encodeurs restent indépendants des animations.
 - **UI7** arrondit les curseurs et leurs indicateurs. Les [graduations FX](docs/noclip/fx-ui7.png) et celles du mixeur tiennent sur une seule colonne à gauche, avec un trait tous les 2 % et un repère long tous les 10 %. Le bas du mixeur affiche les notes programmées et suit la lecture par groupes de 16 pas.
 - **UI6** place les graduations à gauche des curseurs du mixeur et des [pages FX](docs/noclip/fx-ui6.png). Les pourcentages ont 100 traits avec un repère plus long tous les 10 %. Les sélecteurs ont un trait par choix. Les échelles denses sont décalées en quinconce.
 - **UI5** anime les curseurs FX et du mixeur avec un ralentissement progressif. Les valeurs, le son et les CC MIDI réagissent immédiatement. Chaque page s’ouvre directement sur ses réglages.

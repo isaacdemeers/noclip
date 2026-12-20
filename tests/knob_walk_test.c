@@ -129,27 +129,94 @@ int main(int argc, char **argv)
     go_home(); ui.force = 1; frame();
     {
         ppm("noclip-home");
+        check(!counter_off, "rolling numbers default ON");
         open_family(FAM_GLO);
+        for (i = 0; i < NPAGES && !str_eq(cur_page()->title, "DISPLAY"); i++)
+            page_walk(1);
+        frame();
+        check(str_eq(cur_page()->title, "DISPLAY"), "GLO DISPLAY reachable");
+        encs[enc_of(EN_K1)] = -1; frame();
+        check(counter_off && settings_later, "ROLL OFF requests settings save");
+        check(screen[(Y_GRAPH + 47)*240 + 5] == swap16(TE_COL[0]), "selector eases from ON toward OFF");
+        frames(10);
+        check(screen[(Y_GRAPH + 31)*240 + 5] == swap16(TE_COL[0]) &&
+              screen[(Y_GRAPH + 29)*240 + 1] == swap16(C_BLACK), "rounded OFF selector settles");
+        ppm("display-off");
+        uint8_t saved_rate = usb_rate, saved_send = midi_cc_out;
+        int restored = 1;
+        for (int off = 0; off <= 1; off++)
+            for (int rate = 0; rate < 3; rate++)
+                for (int send = 0; send <= SEND_OFF; send++) {
+                    counter_off = off; usb_rate = rate; midi_cc_out = send;
+                    uint8_t packed = panel_rate_flags();
+                    counter_off = !off; usb_rate = 0; midi_cc_out = SEND_OFF;
+                    panel_rate_restore(packed, send == SEND_CC ? 64 : 0);
+                    restored &= counter_off == off && usb_rate == rate && midi_cc_out == send;
+                }
+        check(restored, "display preference survives settings round trip with all USB and MIDI modes");
+        usb_rate = saved_rate; midi_cc_out = saved_send;
+        counter_t demo = {0};
+        counter_update(&demo, 1, "10", 0);
+        ui.frame++;
+        counter_update(&demo, 1, "11", 52);
+        check(!demo.phase && demo.gauge > 0 && demo.gauge < 52, "ROLL OFF keeps gauge easing");
+        encs[enc_of(EN_K1)] = 1; frame();
+        check(!counter_off, "ROLL ON restores rolling numbers");
+        go_home(); frame();
+        int16_t *macro;
+        const param_desc_t *md = home_param(0, &macro);
+        int original = *macro;
+        *macro = md->min; frames(12);
+        *macro = md->max; frame();
+        check(columns[0].gauge > 0 && columns[0].gauge < 52 && *macro == md->max,
+              "header gauge eases independently of sound");
+        frames(12);
+        check(columns[0].gauge == 52 && !columns[0].phase, "header animation settles");
+        fm1_in.shift = 2;
+        encs[enc_of(EN_K1)] = -1; frame();
+        check(*macro == md->def && led_on(FM1_SHIFT_LEFT_ID), "left Shift resets HOME knob");
+        fm1_in.shift = 0;
+        *macro = original; frame();
+        open_family(FAM_GLO);
+        page_walk(-(int32_t)NPAGES); /* GLO remembers the DISPLAY page. */
         for (i = 0; i < NELEM(PAGES) && !str_eq(cur_page()->title, "MASTER"); i++)
             page_walk(1);
         frame();
         check(str_eq(cur_page()->title, "MASTER"), "GLO MASTER page");
+        song.g[G_FILT] = 0;
+        encs[enc_of(EN_K2)] = 32; frame(); frames(12);
+        check(song.g[G_FILT] == -32 && str_eq(ui.big_l[1], "LP") && str_eq(ui.big_l[2], "HP"), "MASTER K2 low pass");
         ppm("noclip-master");
-        check(screen[(Y_GRAPH + 20) * 240 + 119] == swap16(C_LINE), "MASTER uses original split display");
+        encs[enc_of(EN_K3)] = 20; frame();
+        check(song.g[G_FILT] == 20 && str_eq(ui.big_v[1], "0"), "MASTER K3 replaces LP with HP");
+        fm1_in.shift = 1; encs[enc_of(EN_K3)] = 1; frame(); fm1_in.shift = 0; frames(12);
+        check(song.g[G_FILT] == 0, "Shift resets master filter to bypass");
+        check(screen[(Y_GRAPH + 20) * 240 + 30] == swap16(TE_G2) &&
+              screen[(Y_GRAPH + 116) * 240 + 90] == swap16(C_WHITE), "MASTER uses standard DUST and LP");
         go_home(); frame();
         int clear = 1;
         for (i = 0; i < NPAGES; i++) {
             if (PAGES[i].fam != FAM_FX || page_hidden(i))
                 continue;
-            ui.page = i; ui.home = 0; ui.force = 1; frame();
+            ui.page = i; ui.home = 0; page_entered(); frame();
             char path[40];
-            snprintf(path, sizeof path, "fx-ui7-%02u", (unsigned)i);
+            snprintf(path, sizeof path, "fx-ux3-%02u", (unsigned)i);
             ppm(path);
             int aligned = 1;
             for (unsigned k = 0; k < 4; k++) {
                 int16_t *vp;
-                const param_desc_t *d = page_desc(cur_page(), k, &vp);
+                int16_t display;
+                const param_desc_t *d = control_desc(k, &vp, &display);
                 int active = d && d->label && d->label[0] != '-';
+                if (active && d->fmt == F_ENUM) {
+                    int rows = d->max - d->min + 1;
+                    if (rows > 5) rows = 5;
+                    int selected = 0;
+                    for (int j = 0; j < rows; j++)
+                        selected += screen[(Y_GRAPH + (rows < 5 ? 29 : 7) + j*22 + 1)*240 + 60*k + 2] == swap16(TE_COL[k]);
+                    aligned &= selected == 1;
+                    continue;
+                }
                 int drawn = screen[110 * 240 + 30 + 60*k] != swap16(C_BLACK);
                 aligned &= drawn == active;
                 if (active) {
@@ -170,8 +237,6 @@ int main(int argc, char **argv)
                     }
                     if (d->fmt == F_PCT)
                         aligned &= ticks == 50;
-                    else if (d->fmt == F_ENUM)
-                        aligned &= ticks == d->max - d->min + 1;
                     aligned &= ticks <= 55;
                     int rows = 0;
                     for (int y = Y_GRAPH + 8; y <= Y_GRAPH + 116; y++) {
@@ -187,6 +252,63 @@ int main(int argc, char **argv)
                 }
             }
             check(aligned, PAGES[i].title);
+            if (str_eq(PAGES[i].title, "FILTER")) {
+                encs[enc_of(EN_K1)] = 17; frame();
+                check(TSEL->p[P_TFLT] == -17 && song.g[G_FILT] == 0, "FX LP independent of master");
+                encs[enc_of(EN_K2)] = 27; frame(); frames(12);
+                check(TSEL->p[P_TFLT] == 27 && str_eq(ui.big_v[0], "0"), "FX HP replaces LP");
+                ppm("ux3-filter");
+                fm1_in.shift = 1; encs[enc_of(EN_K2)] = -1; frame(); fm1_in.shift = 0;
+                check(!TSEL->p[P_TFLT], "Shift resets FX HP");
+                int old = TSEL->p[P_FMODEL];
+                TSEL->p[P_FMODEL] = FM_SVF;
+                frames(12);
+                for (int n = 0; n < 48; n++) {
+                    if (n == 3 || n == 11 || n == 19 || n == 27) encs[enc_of(EN_K3)] = 1;
+                    if (n == 30) encs[enc_of(EN_K3)] = -4;
+                    frame();
+                    if (n == 19)
+                        check(TSEL->p[P_FMODEL] == FM_SVF + 3, "list scrolling never delays the parameter");
+                    if (getenv("NOCLIP_LIST_PREVIEW")) {
+                        snprintf(path, sizeof path, "list-%02d", n);
+                        ppm(path);
+                    }
+                }
+                check(TSEL->p[P_FMODEL] == FM_SVF &&
+                      screen[(Y_GRAPH + 9) * 240 + 125] == swap16(TE_COL[2]),
+                      "long list reverses mid-scroll and returns to first choice");
+                TSEL->p[P_FMODEL] = old;
+            }
+            if (str_eq(PAGES[i].title, "REVERB")) {
+                int old = song.g[G_RSIZE];
+                encs[enc_of(EN_K2)] = -1; frame(); frames(5);
+                check(ui.hot_t && str_eq(control_name(ui.hot_col), "ROOM SIZE"), "reverb knob caption");
+                ppm("ux3-focus");
+                fm1_in.shift = 2; encs[enc_of(EN_K2)] = -2; frame(); fm1_in.shift = 0;
+                check(song.g[G_RSIZE] == GP[G_RSIZE].def, "Shift resets reverb size to its declared default");
+                frames(60);
+                int clean = 1;
+                int number_visible = 0;
+                for (int px = (Y_FOOT + 20) * 240; px < 240 * 240; px++) {
+                    if (px % 240 < 200) clean &= screen[px] == swap16(C_BLACK);
+                    else number_visible |= screen[px] != swap16(C_BLACK);
+                }
+                check(number_visible && str_eq(page_number, "7/9"), "page number stays at bottom right");
+                check(clean && !ui.hot_t, "temporary caption clears");
+                song.g[G_RSIZE] = old;
+            }
+            if (PAGES[i].id[0] == P_ITYPE && PAGES[i].scope == SC_TRACK) {
+                int type = TSEL->p[P_ITYPE], a = TSEL->p[P_IA];
+                TSEL->p[P_ITYPE] = 5; /* CRUSH, 16 named BITS positions */
+                TSEL->p[P_IA] = 0; frame();
+                int precise = 1;
+                for (int n = 1; n <= 16; n++) {
+                    encs[enc_of(EN_K2)] = 1; frame();
+                    precise &= TSEL->p[P_IA] == n;
+                }
+                check(precise, "CRUSH BITS receives all raw detents between ticks");
+                TSEL->p[P_ITYPE] = type; TSEL->p[P_IA] = a;
+            }
             if (PAGES[i].graph == GR_FX) {
                 int16_t old = TSEL->p[P_DIST];
                 TSEL->p[P_DIST] = 0;
@@ -284,11 +406,34 @@ int main(int argc, char **argv)
         check(monitor_pct[0] == 75 && monitor_pct[1] == 60, "independent USB volume");
         encs[enc_of(EN_K2)] = -100; frame();
         check(monitor_pct[1] == 0, "USB lower bound");
+
+        check(columns[1].phase == 1 && columns[1].direction < 0, "USB number rolls down");
         encs[enc_of(EN_K1)] = 110; encs[enc_of(EN_K2)] = 110; frame();
         check(monitor_pct[0] == 100 && monitor_pct[1] == 100, "both upper bounds");
+        check(columns[1].phase == 1 && columns[1].direction > 0, "number reverses immediately");
         /* 60% -> 0% -> 100% in two frames. The handle reverses without
          * jumping to either endpoint. */
         check(screen[(Y_GRAPH + 49) * 240 + 90] == swap16(C_WHITE), "USB slider reverses mid-motion");
+        fm1_in.shift = 2; encs[enc_of(EN_K2)] = -10; frame(); fm1_in.shift = 0;
+        check(monitor_pct[1] == 100, "Shift restores mixer unity gain");
+        for (int n = 1; n <= 20; n++) {
+            encs[enc_of(EN_K2)] = -1;
+            frame();
+            check(monitor_pct[1] == 100 - n, "one mixer detent per percent during animation");
+        }
+        encs[enc_of(EN_K2)] = 20; frame(); frames(12);
+        check(!columns[1].phase && monitor_pct[1] == 100, "counter stops at latest value");
+        int preview_frames = getenv("NOCLIP_COUNTER_PREVIEW") ? 48 : 0;
+        for (int n = 0; n < preview_frames; n++) {
+            char path[40];
+            if (n == 4) encs[enc_of(EN_K1)] = -35;
+            if (n == 12) encs[enc_of(EN_K2)] = -61;
+            if (n == 22) encs[enc_of(EN_K2)] = 1;
+            if (n == 32) encs[enc_of(EN_K1)] = 35, encs[enc_of(EN_K2)] = 60;
+            frame();
+            snprintf(path, sizeof path, "counter-%02d", n);
+            ppm(path);
+        }
         tap(B_HOME);
         check(!monitor_open && ui.page == first && !ui.home, "HOME returns from mixer to submenu");
         fm1_in.shift = 1; tap(B_GLO); tap(B_GLO); fm1_in.shift = 0; frame();

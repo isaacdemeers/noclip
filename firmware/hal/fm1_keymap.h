@@ -15,4 +15,4 @@ static const int8_t FM1_KEYMAP[6][FM1_NCOL] = {
     { 0,  1, 15, 14, 17, 16, 19, 18, 20, 21, 22},          /* PA8 */
     {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},          /* PB7: encoder 6 */
 };
-enum { FM1_SHIFT_ID = 14 + 25 }; /* physical F#5, independent of octave and MIDI */
+enum { FM1_SHIFT_ID = 14 + 25, FM1_SHIFT_LEFT_ID = 14 + 1 }; /* physical F#5 and F#3 */

@@ -39,6 +39,124 @@ UI_SMALL static int32_t batt_shown(void)
     return batt_level();
 }
 
+/* Visual state only. The parameter, MIDI and audio always use the full
+ * encoder delta. Round toward the target so even one pixel settles. */
+static int32_t ease_pixel(int32_t from, int32_t to)
+{
+    int32_t delta = to - from;
+    int32_t step = (2 * (delta < 0 ? -delta : delta) + 4) / 5;
+    return from + (delta < 0 ? -step : step);
+}
+
+typedef struct {
+    char old[10], value[10];
+    uint32_t frame, context;
+    int32_t gauge;
+    int8_t direction;
+    uint8_t phase;
+} counter_t;
+static counter_t columns[4], tempo_roll, preset_roll;
+
+static int digit_char(char c) { return c >= '0' && c <= '9'; }
+
+/* Retarget immediately, without queueing turns. Phase 5 draws the final
+ * upright digits before the normal display cache takes over. */
+static int counter_update(counter_t *m, uint32_t context, const char *value, int gauge)
+{
+    /* HOME's scope normally refreshes every other frame. */
+    uint32_t elapsed = ui.frame - m->frame;
+    int continuous = m->value[0] && m->context == context &&
+                     (elapsed == 1u || (m == &preset_roll && elapsed == 2u));
+    int old_gauge = m->gauge;
+    m->frame = ui.frame;
+    m->context = context;
+    m->gauge = continuous && gauge >= 0 && old_gauge >= 0 ? ease_pixel(old_gauge, gauge) : gauge;
+    if (counter_off) {
+        int finishing = m->phase != 0;
+        m->phase = 0;
+        str_cpy(m->value, value, sizeof m->value);
+        return finishing || old_gauge != m->gauge;
+    }
+    if (!continuous || !str_eq(value, m->value)) {
+        int32_t a = 0, b = 0;
+        for (const char *p = m->value; *p; p++)
+            if (digit_char(*p)) a = a * 10 + *p - '0';
+        for (const char *p = value; *p; p++)
+            if (digit_char(*p)) b = b * 10 + *p - '0';
+        if (m->value[0] == '-') a = -a;
+        if (value[0] == '-') b = -b;
+        m->direction = b > a ? 1 : -1;
+        m->phase = continuous && a != b ? 1 : 0;
+        str_cpy(m->old, m->value, sizeof m->old);
+        str_cpy(m->value, value, sizeof m->value);
+    } else if (m->phase)
+        m->phase = m->phase == 5 ? 0 : m->phase + 1;
+    return m->phase || old_gauge != m->gauge;
+}
+
+/* Clip each rolling digit to its cell. Units and unchanged digits stay put. */
+static int32_t counter_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s,
+                            uint16_t color, const counter_t *m)
+{
+    if (!m->phase || m->phase >= 5 || !str_eq(s, m->value))
+        return cv_text(x, y, f, s, color);
+    static const uint8_t travel[] = {0, 4, 9, 13, 15};
+    int h = f->h, dy = h * travel[m->phase] / 16;
+    int offset = (int)str_len(m->old) - (int)str_len(s);
+    for (int i = 0; s[i]; i++) {
+        char next[2] = {s[i], 0}, prev[2] = {i + offset >= 0 ? m->old[i + offset] : ' ', 0};
+        if (!digit_char(next[0]) || prev[0] == next[0]) {
+            x = cv_text(x, y, f, next, color);
+            continue;
+        }
+        if (!digit_char(prev[0])) prev[0] = ' ';
+        if (m->direction > 0) {
+            cv_text_rows(x, y - dy, f, prev, color, dy, h);
+            x = cv_text_rows(x, y + h - dy, f, next, color, 0, dy);
+        } else {
+            cv_text_rows(x, y + dy, f, prev, color, 0, h - dy);
+            x = cv_text_rows(x, y + dy - h, f, next, color, h - dy, h);
+        }
+    }
+    return x;
+}
+
+static void page_title(char ti[20], char number[8])
+{
+    number[0] = 0;
+    const page_t *pg = cur_page();
+    const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
+#if CLIPPER_SYNTH
+    if (monitor_open) {
+        str_cpy(ti, "AUDIO MIXER", 20);
+        return;
+    }
+#endif
+    if (ui.home) {
+        str_cpy(ti, "HOME", 20);
+    } else {                                           /* page title + number in its family: "ENV DEST 2/2" */
+        uint32_t i, n = 0, k = 0;
+        const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] : 0;   /* EDIT: the engine's */
+        for (i = 0; i < NPAGES; i++)
+            if (PAGES[i].fam == pg->fam && !page_hidden(i)) {
+                n++;
+                if (i == ui.page)
+                    k = n;
+            }
+        str_cpy(ti, pt ? pt : pg->title, 12);
+        if (n > 1) {
+            fmt_int(number, (int32_t)k);
+            str_cpy(number + str_len(number), "/", 2);
+            fmt_int(number + str_len(number), (int32_t)n);
+        }
+    }
+}
+
+#if CLIPPER_SYNTH
+#include "ui_controls.c"
+static char page_number[8];
+#endif
+
 /* top bar: transport, BPM, octave | USB, battery, CPU; messages replace it */
 UI_SMALL static void draw_head(void)
 {
@@ -50,7 +168,14 @@ UI_SMALL static void draw_head(void)
                    (uint32_t)TSEL->p[P_AHOLD] * 17u +
                    (ui.msg_t ? str_hash(7u, ui.msg) : 0u) + (uint32_t)song.g[G_BPM] * 101u + (ui.bpm_t != 0) * 31u +
                    (uint32_t)batt_shown() * 7777u + (usb.config && !usb.suspended) * 99991u;
-    if (!ui.force && sig == ui.head_sig)
+#if CLIPPER_SYNTH
+    char title[20];
+    page_title(title, page_number);
+    sig = str_hash(sig, title);
+#endif
+    fmt_int(b, song.g[G_BPM]);
+    int rolling = counter_update(&tempo_roll, 0, b, -1);
+    if (!rolling && !ui.force && sig == ui.head_sig)
         return;
     ui.head_sig = sig;
     cv_begin(240, H_HEAD, C_BLACK);
@@ -67,33 +192,39 @@ UI_SMALL static void draw_head(void)
     }
     if (rec)                                          /* recording armed: white = this track, gray = another */
         te_disc(21, 9, 4, rec == 2u ? TE_RED : C_GRAY);
-    fmt_int(b, song.g[G_BPM]);
-    x = 32;
-    if (FELUCCA_ICONS) {                              /* metronome, then the BPM */
-        cv_icon(x, 2, ICON_TEMPO, C_GRAY);
-        x += 14;
-    }
-    x = cv_text(x, 1, &FONT_S, b, ui.bpm_t ? C_WHITE : C_HI);   /* white while SELECT turns it */
-    if (song.octave) {
-        str_cpy(b, song.octave > 0 ? "+" : "", 4);
-        fmt_int(b + str_len(b), song.octave);
-        cv_text(x + 12, 1, &FONT_S, "OCT", C_GRAY);
-        cv_text(x + 40, 1, &FONT_S, b, C_HI);
-    }
-    if (CLIPPER_SYNTH) {
-        if (TSEL->p[P_AHOLD])
-            cv_text(150, 1, &FONT_S, "HOLD", C_HI);
-    } else if (FELUCCA_ICONS) {                       /* the selected track: tape + number */
-        cv_icon(156, 2, ICON_TAPE, C_GRAY);
-        b[0] = (char)('1' + song.sel);
-        b[1] = 0;
-        cv_rect(168, 2, 12, 16, TE_COL[song.sel & 3u]);
-        cv_text(170, 1, &FONT_S, b, C_BLACK);
-    } else {
-        b[0] = 'T';
-        b[1] = (char)('1' + song.sel);
-        b[2] = 0;
-        cv_text(158, 1, &FONT_S, b, C_HI);
+#if CLIPPER_SYNTH
+    if (monitor_open || !ui.home) {
+        cv_text((240 - text_w(&FONT_S, title)) / 2, 1, &FONT_S, title, C_HI);
+    } else
+#endif
+    {
+        x = 32;
+        if (FELUCCA_ICONS) {                              /* metronome, then the BPM */
+            cv_icon(x, 2, ICON_TEMPO, C_GRAY);
+            x += 14;
+        }
+        x = counter_text(x, 1, &FONT_S, b, ui.bpm_t ? C_WHITE : C_HI, &tempo_roll);   /* white while SELECT turns it */
+        if (song.octave) {
+            str_cpy(b, song.octave > 0 ? "+" : "", 4);
+            fmt_int(b + str_len(b), song.octave);
+            cv_text(x + 12, 1, &FONT_S, "OCT", C_GRAY);
+            cv_text(x + 40, 1, &FONT_S, b, C_HI);
+        }
+        if (CLIPPER_SYNTH) {
+            if (TSEL->p[P_AHOLD])
+                cv_text(150, 1, &FONT_S, "HOLD", C_HI);
+        } else if (FELUCCA_ICONS) {                       /* the selected track: tape + number */
+            cv_icon(156, 2, ICON_TAPE, C_GRAY);
+            b[0] = (char)('1' + song.sel);
+            b[1] = 0;
+            cv_rect(168, 2, 12, 16, TE_COL[song.sel & 3u]);
+            cv_text(170, 1, &FONT_S, b, C_BLACK);
+        } else {
+            b[0] = 'T';
+            b[1] = (char)('1' + song.sel);
+            b[2] = 0;
+            cv_text(158, 1, &FONT_S, b, C_HI);
+        }
     }
     {   /* battery, 3 bars; USB when a host is there */
         int32_t lvl = batt_shown(), k;
@@ -105,7 +236,11 @@ UI_SMALL static void draw_head(void)
         cv_rect(bx + 17, 6, 2, 5, C_GRAY);
         for (k = 0; k < lvl; k++)
             cv_rect(bx + 2 + k * 5, 6, 3, 5, lvl == 1 && batt_level() <= 1 ? C_WHITE : C_HI);
-        if (usb.config && !usb.suspended)
+        if (usb.config && !usb.suspended
+#if CLIPPER_SYNTH
+            && ui.home && !monitor_open
+#endif
+        )
             cv_text(bx - 28, 1, &FONT_S, "USB", C_DIM);
     }
     cv_blit(0, Y_HEAD);
@@ -162,18 +297,23 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
         str_cpy(ui.focus_v, v, 8);
         str_cpy(ui.focus_u, u, 8);
     }
-    if (!ui.force && str_eq(key, ui.col[c]))
+    uint32_t context = ui.home ? NPAGES : ui.page;
+#if CLIPPER_SYNTH
+    if (monitor_open) context = NPAGES + 1;
+#endif
+    int moving = counter_update(&columns[c], str_hash(context, l), v, ratio < 0 ? -1 : ratio * gw / 1000);
+    if (!moving && !ui.force && str_eq(key, ui.col[c]))
         return;
     str_cpy(ui.col[c], key, sizeof ui.col[c]);
     cv_begin(55, Y_SEP_END - Y_LABEL, C_BLACK);         /* x 4..58: the rule at 59 stays */
     if (FELUCCA_ICONS && icon != ICON_NONE && l[0])
         cv_icon(0, 1, icon, TE_COL[c & 3u]);            /* icon rows 1..10 = the label's cap height */
     cv_text(l[0] ? LABEL_X : 0, 0, &FONT_S, l, C_GRAY);
-    x = cv_text(0, Y_VALUE - Y_LABEL, &FONT_S, v, vc);
+    x = counter_text(0, Y_VALUE - Y_LABEL, &FONT_S, v, vc, &columns[c]);
     cv_text(x + 3, Y_VALUE - Y_LABEL, &FONT_S, u, C_DIM);
     if (ratio >= 0) {                                   /* gauge: track, fill, 1 px end line */
         int32_t gy = Y_GAUGE - Y_LABEL;
-        fx = ratio * gw / 1000;
+        fx = columns[c].gauge;
         cv_rect(0, gy + 1, gw, 1, C_LINE);
         cv_rect(0, gy, fx, 3, vc == C_DIM ? C_DIM : TE_DIM[c & 3u]);
         cv_rect(fx, gy - 1, 1, 5, vc == C_DIM ? C_HI : vc);
@@ -186,8 +326,9 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
  * axis is the parameter value (the times themselves are exponential). */
 UI_SMALL static void graph_adsr(const track_t *t, uint16_t c)
 {
-    int32_t a = 4 + t->p[P_ATK] * 50 / 127, d = 6 + t->p[P_DEC] * 50 / 127, r = 6 + t->p[P_REL] * 60 / 127;
-    int32_t top = 8, bot = 90, sus = t->p[P_SUS] * 1000 / 127;          /* 0..1000 */
+    const page_t *pg = cur_page();
+    int32_t a = 4 + t->p[pg->id[0]] * 50 / 127, d = 6 + t->p[pg->id[1]] * 50 / 127, r = 6 + t->p[pg->id[3]] * 60 / 127;
+    int32_t top = 8, bot = 90, sus = t->p[pg->id[2]] * 1000 / 127;          /* 0..1000 */
     int32_t x0 = 6, x1 = x0 + a, x3 = 232 - r, i, px, py;
     int32_t e = 32768;                                                  /* exp(-4.6 u), Q15 */
 #define EGY(lvl) (bot - (lvl) * (bot - top) / 1000)
@@ -219,10 +360,11 @@ UI_SMALL static void graph_adsr(const track_t *t, uint16_t c)
 UI_SMALL static void graph_lfo(const track_t *t, uint16_t c)
 {
     int32_t x, py = 50;
-    uint32_t ph = (uint32_t)t->p[P_LPHASE] << 25;
+    int wave = t->p[cur_page()->id[1]];
+    uint32_t ph = cur_page()->id[1] == P_LWAVE ? (uint32_t)t->p[P_LPHASE] << 25 : 0;
     for (x = 0; x < 240; x++) {                      /* (lfo_wave only reads the track) */
-        int32_t y = 50 - lfo_wave((track_t *)t, ph + (uint32_t)x * (0xFFFFFFFFu / 120u)) * 38 / 32768;
-        if (t->p[P_LWAVE] == 4)
+        int32_t y = 50 - lfo_wave_n(wave, ph + (uint32_t)x * (0xFFFFFFFFu / 120u), 0) * 38 / 32768;
+        if (wave == 4)
             y = 50 - ((int32_t)((x / 20 * 2654435761u) >> 16) - 32768) * 38 / 32768;
         if (x)
             cv_line(x - 1, py, x, y, c);
@@ -734,14 +876,16 @@ UI_SMALL static void graph_home(uint16_t c)
         up_name(user_of(TSEL), name);
     else if (e->npresets)
         str_cpy(name, e->presets[TSEL->preset % e->npresets].name, sizeof name);
-    if (text_w(f, name) > 236)
+    if (text_w(f, name) > 228)
         f = &FONT_S;
-    cv_text(4, f == &FONT_L ? 0 : 8, f, name, C_WHITE);
-    x = cv_text(4, 36, &FONT_S, preset_kind(cur), c);
+    cv_text(8, f == &FONT_L ? 0 : 8, f, name, C_WHITE);
+    x = cv_text(8, 36, &FONT_S, preset_kind(cur), c);
     fmt_int(b, (int32_t)cur + 1);
-    str_cpy(b + str_len(b), "/", 4);
-    fmt_int(b + str_len(b), (int32_t)total);
-    x = cv_text(x + 8, 36, &FONT_S, b, C_GRAY);
+    counter_update(&preset_roll, 0, b, -1);
+    x = counter_text(x + 8, 36, &FONT_S, b, C_GRAY, &preset_roll);
+    b[0] = '/';
+    fmt_int(b + 1, (int32_t)total);
+    x = cv_text(x, 36, &FONT_S, b, C_GRAY);
 #if CLIPPER_SYNTH
     if (hist_cmp_on)                                 /* (0.7) COMPARE: the sound as loaded; else edited since */
         cv_text(x + 8, 36, &FONT_S, "ORIG", C_AMB);
@@ -791,7 +935,7 @@ UI_SMALL static void graph_big(void)
             y0 = 30;
         }
         cv_text(x0, y0 + 2, &FONT_S, ui.big_l[c], TE_COL[c & 3u]);
-        x = cv_text(x0, y0 + 20, &FONT_L, ui.big_v[c], ui.big_c[c] == C_DIM ? C_DIM : ui.big_c[c] == C_WHITE ? C_WHITE : C_HI);
+        x = counter_text(x0, y0 + 20, &FONT_L, ui.big_v[c], ui.big_c[c] == C_DIM ? C_DIM : ui.big_c[c] == C_WHITE ? C_WHITE : C_HI, &columns[c]);
         if (ui.big_u[c][0])
             cv_text(x + 4, y0 + 34, &FONT_S, ui.big_u[c], C_GRAY);
     }
@@ -809,7 +953,13 @@ UI_SMALL static void draw_graph(void)
         return;
     }
     sig = graph_signature();
-    if (!ui.force && sig == ui.graph_sig)
+    int rolling = ui.home && preset_roll.phase;
+    if (!ui.home && big_page(pg))
+        for (uint32_t k = 0; k < 4; k++)
+            rolling |= columns[k].phase;
+    if (ui.hot_t && settings.zoom && ui.hot_col < 4)
+        rolling |= columns[ui.hot_col].phase;
+    if (!rolling && !ui.force && sig == ui.graph_sig)
         return;
     ui.graph_sig = sig;
     cv_begin(240, H_GRAPH, C_BLACK);
@@ -895,7 +1045,7 @@ UI_SMALL static void draw_graph(void)
         top = 1;
         cv_rect(0, 0, 150, 50, C_BLACK);
         cv_text(4, 0, &FONT_S, ui.focus_l, C_GRAY);
-        x = cv_text(4, 16, &FONT_L, ui.focus_v, C_WHITE);
+        x = counter_text(4, 16, &FONT_L, ui.focus_v, C_WHITE, &columns[ui.hot_col & 3u]);
         cv_text(x + 4, 30, &FONT_S, ui.focus_u, C_DIM);
     }
     /* graphs keep out of the top G_OY rows: skip them unless something is (or was) there */
@@ -908,42 +1058,35 @@ UI_SMALL static void draw_foot(void)
     char ti[20];
     const track_t *t = TSEL;
     uint32_t sig;
-    const page_t *pg = cur_page();
-    const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
     uint32_t bank = ui.bank;
     int show_cursor = song.seq_mode;
-#if CLIPPER_SYNTH
+#if !CLIPPER_SYNTH
+    char number[8];
+    page_title(ti, number);
+    if (number[0]) {
+        str_cpy(ti + str_len(ti), " ", 2);
+        str_cpy(ti + str_len(ti), number, 20 - str_len(ti));
+    }
+#else
+    str_cpy(ti, "HOME", sizeof ti);
     if (monitor_open) {
-        str_cpy(ti, "MIXER", sizeof ti);
         show_cursor = 0;
         if (song.playing && t->seq_idx < NSTEP)
             bank = t->seq_idx / 16u;
-    } else
-#endif
-    if (ui.home) {
-        str_cpy(ti, "HOME", sizeof ti);
-    } else {                                           /* page title + number in its family: "ENV DEST 2/2" */
-        uint32_t i, n = 0, k = 0;
-        const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] : 0;   /* EDIT: the engine's */
-        for (i = 0; i < NPAGES; i++)
-            if (PAGES[i].fam == pg->fam && !page_hidden(i)) {
-                n++;
-                if (i == ui.page)
-                    k = n;
-            }
-        str_cpy(ti, pt ? pt : pg->title, 10);
-        if (n > 1) {
-            str_cpy(ti + str_len(ti), " ", 4);
-            fmt_int(ti + str_len(ti), (int32_t)k);
-            str_cpy(ti + str_len(ti), "/", 4);
-            fmt_int(ti + str_len(ti), (int32_t)n);
-        }
     }
+#endif
     {   /* step markers: the playhead only when it is in the shown bank, the cursor only in SEQ */
         uint32_t ph = song.playing && t->seq_idx / 16u == bank ? t->seq_idx : 0xFFu;
         sig = str_hash(0x9E3779B9u, ti) + song.sel * 13131u + ph * 97u + (show_cursor ? ui.cursor : 0xFFu) * 3001u + steps_hash(t) +
               bank * 7u + (uint32_t)t->p[P_SLEN] * 13u;
     }
+#if CLIPPER_SYNTH
+    int hint = ui.hot_t && ui.hot_col < 4 && ui.big_l[ui.hot_col][0];
+    const char *description = hint ? control_name(ui.hot_col) : "";
+    sig = str_hash(sig, page_number);
+    sig = str_hash(sig, description) ^ (hint ? (ui.hot_col + 1u) << 24 : 0u);
+    sig ^= ((uint32_t)song.octave << 15) ^ ((uint32_t)t->p[P_AHOLD] << 19);
+#endif
     if (!ui.force && sig == ui.foot_sig)
         return;
     ui.foot_sig = sig;
@@ -964,8 +1107,28 @@ UI_SMALL static void draw_foot(void)
                 cv_rect(sx - 1, 13, 3, 3, C_WHITE);
         }
     }
-    /* Reserve the left side of row 2. Keep the page title right-aligned. */
-    cv_text(236 - text_w(&FONT_S, ti), 20, &FONT_S, ti, C_GRAY);
+#if CLIPPER_SYNTH
+    int number_x = 236 - text_w(&FONT_S, page_number);
+    cv_text(number_x, 20, &FONT_S, page_number, TE_G4);
+    if (hint) {
+        char knob[] = "K1";
+        knob[1] += ui.hot_col;
+        cv_text(5, 20, &FONT_S, knob, TE_COL[ui.hot_col]);
+        char caption[26];
+        str_cpy(caption, description, (number_x - 36) / 8 + 1);
+        cv_text(32, 20, &FONT_S, caption, C_WHITE);
+    } else if (monitor_open || !ui.home) {
+        if (song.octave) {
+            char oct[8];
+            fmt_int(oct, song.octave);
+            cv_text(5, 20, &FONT_S, "OCT", C_GRAY);
+            cv_text(37, 20, &FONT_S, oct, C_HI);
+        }
+        if (t->p[P_AHOLD])
+            cv_text(number_x - 40, 20, &FONT_S, "HOLD", C_HI);
+    } else
+#endif
+        cv_text(236 - text_w(&FONT_S, ti), 20, &FONT_S, ti, C_GRAY);
     cv_blit(0, Y_FOOT);
 }
 UI_SMALL static void draw_columns(void)
@@ -1066,7 +1229,12 @@ UI_SMALL static void draw_columns(void)
     }
     for (c = 0; c < 4u; c++) {
         int16_t *vp;
+#if CLIPPER_SYNTH
+        int16_t display;
+        const param_desc_t *d = control_desc(c, &vp, &display);
+#else
         const param_desc_t *d = page_desc(cur_page(), c, &vp);
+#endif
         if (!d || !d->label || d->label[0] == '-') {
             draw_column(c, "", "", "", C_HI, -1, ICON_AUTO);
             continue;
@@ -1102,7 +1270,17 @@ UI_SMALL static void draw_columns(void)
         } else {
             param_format(d, *vp, val, &unit);
         }
-        int vertical = CLIPPER_SYNTH && cur_page()->fam == FAM_FX;
+        int vertical = 0;
+#if CLIPPER_SYNTH
+        vertical = control_page(cur_page());
+        if (vertical && choice_count(d) > 1 && d->names != N_GO) {
+            int n = choice_count(d);
+            fmt_int(val, choice_index(d, *vp, n) + 1);
+            str_cpy(val + str_len(val), "/", 2);
+            fmt_int(val + str_len(val), n);
+            unit = "";
+        }
+#endif
         int gauge = !vertical && !(d->fmt == F_ENUM && d->max < 2);
         draw_column(c, d->label, val, unit, VAL(c), gauge ? RATIO(d, *vp) : -1, param_icon(d, *vp));
     }
@@ -1146,7 +1324,7 @@ static void fader_ticks(int count, int percent)
 
 /* Labels and values live in the regular column header. Keep the fader
  * centered on the same 60 px column, including on the mixer. */
-UI_SMALL static void fader_column(uint32_t k, int32_t ratio, int count, int percent)
+UI_SMALL static void fader_column(uint32_t k, int32_t ratio, int count, int percent, int bipolar)
 {
     /* Display only. Close 40% of the remaining pixel distance per frame,
      * rounding up so the last pixel settles. Never animate between pages. */
@@ -1157,14 +1335,11 @@ UI_SMALL static void fader_column(uint32_t k, int32_t ratio, int count, int perc
     uint32_t page = monitor_open ? NPAGES : ui.page;
     int32_t target = ratio < 0 ? -1 : 116 - (108 * clamp(ratio, 0, 1000) + 500) / 1000;
     int32_t old = motion[k].pos, pos = target;
-    int scale = percent ? -count : count;
+    int scale = bipolar ? 10000 + count : percent ? -count : count;
     int continuous = motion[k].page == page && motion[k].scale == scale && ui.frame - motion[k].frame == 1u;
     motion[k].scale = scale;
-    if (continuous && old >= 0 && target >= 0) {
-        int32_t delta = target - old;
-        int32_t step = (2 * (delta < 0 ? -delta : delta) + 4) / 5;
-        pos = old + (delta < 0 ? -step : step);
-    }
+    if (continuous && old >= 0 && target >= 0)
+        pos = ease_pixel(old, target);
     motion[k].page = page;
     motion[k].frame = ui.frame;
     motion[k].pos = pos;
@@ -1175,7 +1350,10 @@ UI_SMALL static void fader_column(uint32_t k, int32_t ratio, int count, int perc
         /* Inset the end rows after filling so the colour follows the
          * same rounded outline at every level. */
         cv_rect(24, 8, 12, 108, TE_G2);
-        cv_rect(24, pos, 12, 116 - pos, TE_COL[k]);
+        int zero = bipolar ? 62 : 116;
+        if (pos < zero) cv_rect(24, pos, 12, zero - pos, TE_COL[k]);
+        if (pos > zero) cv_rect(24, zero, 12, pos - zero, TE_COL[k]);
+        if (bipolar) cv_rect(22, zero, 16, 1, TE_G4);
         for (int edge = 0; edge < 2; edge++) {
             int inset = 2 - edge;
             for (int side = 0; side < 2; side++) {
@@ -1191,27 +1369,27 @@ UI_SMALL static void fader_column(uint32_t k, int32_t ratio, int count, int perc
     cv_blit(60 * k, Y_GRAPH);
 }
 
-UI_SMALL static void draw_fx_faders(void)
+UI_SMALL static void draw_controls(void)
 {
     for (uint32_t k = 0; k < 4; k++) {
         int16_t *vp;
-        const param_desc_t *d = page_desc(cur_page(), k, &vp);
-        if (!d || !vp || !d->label || d->label[0] == '-') {
-            fader_column(k, -1, 0, 0);
+        int16_t display;
+        const param_desc_t *d = control_desc(k, &vp, &display);
+        if (!d || !vp || !d->label || d->label[0] == '-' || d->min >= d->max) {
+            fader_column(k, -1, 0, 0, 0);
+            continue;
+        }
+        int n = choice_count(d);
+        if (n > 1) {
+            draw_choices(k, d, *vp, n);
             continue;
         }
         int percent = d->fmt == F_PCT;
-        int count = percent ? 100 : d->max - d->min + 1;
-        int32_t ratio = RATIO(d, *vp);
-        if (d->fmt == F_INT && d->names) {
-            /* CRUSH divides the raw knob range into named steps. */
-            count = 0;
-            while (d->names[count])
-                count++;
-            int index = (clamp(*vp, d->min, d->max) - d->min) * count / (d->max - d->min + 1);
-            ratio = count > 1 ? 1000 * index / (count - 1) : 0;
-        }
-        fader_column(k, ratio, count, percent);
+        int bipolar = (d->min < 0 && d->max > 0) || d->fmt == F_CDB;
+        int ratio = RATIO(d, *vp);
+        if (bipolar && d->min < 0)
+            ratio = 500 + 500 * clamp(*vp, d->min, d->max) / (*vp < 0 ? -d->min : d->max);
+        fader_column(k, ratio, percent ? 100 : d->max - d->min + 1, percent, bipolar);
     }
 }
 
@@ -1219,7 +1397,6 @@ UI_SMALL static void draw_monitor(void)
 {
     if (ui.force) {
         cv_begin(240, Y_GRAPH, C_BLACK);
-        cv_text(4, 2, &FONT_S, "AUDIO MIXER", C_WHITE);
         cv_rect(0, H_HEAD, 240, 1, C_LINE);
         cv_rect(59, H_HEAD + 4, 1, Y_SEP_END - H_HEAD - 4, C_LINE);
         cv_blit(0, 0);
@@ -1227,11 +1404,12 @@ UI_SMALL static void draw_monitor(void)
         lcd_fill(0, Y_GRAPH + H_GRAPH, 240, Y_FOOT - Y_GRAPH - H_GRAPH, C_BLACK);
         lcd_fill(0, Y_FOOT - 2, 240, 1, C_LINE);
     }
+    draw_head();
     for (uint32_t ch = 0; ch < MON_COUNT; ch++) {
         char value[8];
         fmt_int(value, monitor_pct[ch]);
-        draw_column(ch, ch ? "USB" : "SYNTH", value, "%", TE_COL[ch], -1, ch ? ICON_MIDI : ICON_WAVE);
-        fader_column(ch, monitor_pct[ch] * 10, 100, 1);
+        draw_column(ch, ch ? "USB" : "SYNTH", value, "%", VAL(ch), -1, ch ? ICON_MIDI : ICON_WAVE);
+        fader_column(ch, monitor_pct[ch] * 10, 100, 1, 0);
     }
 }
 #endif
@@ -1352,8 +1530,8 @@ UI_SMALL static void ui_draw(void)
     draw_columns();
     felucca_dbg.stage = 5;
 #if CLIPPER_SYNTH
-    if (!ui.home && cur_page()->fam == FAM_FX)
-        draw_fx_faders();
+    if (!ui.home && control_page(cur_page()))
+        draw_controls();
     else
 #endif
         draw_graph();

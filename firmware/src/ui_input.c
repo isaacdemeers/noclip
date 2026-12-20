@@ -237,7 +237,7 @@ UI_SMALL static void ui_leds(void)
         led_put(nl, panel.btn[B_OCTDN], song.octave < 0);
         led_put(nl, panel.btn[B_OCTUP], song.octave > 0);
     }
-    uint32_t shift_key = 1u << (FM1_SHIFT_ID - 14u);
+    uint32_t shift_key = (1u << (FM1_SHIFT_ID - 14u)) | (1u << (FM1_SHIFT_LEFT_ID - 14u));
     keys = keys_lit() & ~shift_key;
     if (fm1_in.shift || monitor_open)
         keys |= shift_key;
@@ -499,6 +499,17 @@ UI_SMALL static void project_new(void)
     ui.force = 1;
 }
 
+static int16_t knob_value(uint32_t k, const param_desc_t *d, int16_t current, int32_t steps)
+{
+#if CLIPPER_SYNTH
+    if (fm1_in.shift) {
+        ui.enc_t[EN_K1 + k] = 0;
+        return (int16_t)clamp(d->def, d->min, d->max);
+    }
+#endif
+    return (int16_t)clamp(current + accel(EN_K1 + k, steps, d->names ? 0 : d->max - d->min), d->min, d->max);
+}
+
 UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
 {
     int16_t *vp;
@@ -508,6 +519,12 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     int32_t v;
     if (is_drum(TSEL) && !page_for_drum(pg))
         return;                                           /* "DRUM TRACK": nothing to edit here */
+#if CLIPPER_SYNTH
+    /* Navigation, note edits and action buttons have no numeric default. */
+    if (fm1_in.shift && (pg->scope == SC_STEP || pg->scope == SC_TRK ||
+                         pg->graph == GR_BROWSE || pg->graph == GR_USER))
+        return;
+#endif
     if (pg->scope == SC_STEP) {
         step_edit(slot, steps);
         return;
@@ -555,7 +572,29 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     d = page_desc(pg, slot, &vp);
     if (!d || !vp || d->max == d->min)
         return;
-    v = clamp(*vp + accel(EN_K1 + slot, steps, d->names ? 0 : d->max - d->min), d->min, d->max);
+#if CLIPPER_SYNTH
+    int side = filter_side(pg, slot);
+    if (side) {
+        int16_t old = *vp, current;
+        const param_desc_t *half = filter_display(side, old, &current);
+        int16_t next = knob_value(slot, half, current, steps);
+        if (next != current) {
+            *vp = (int16_t)(side * next);
+            if (midi_cc_out == SEND_KNOB)
+                panel_cc(slot, next, 0, half->max);
+            else
+                cc_out_knob(slot, d, vp, old);
+        }
+        if (pg->scope == SC_TRACK)
+            ui.lock_par = (uint8_t)id;
+        return;
+    }
+    if (fm1_in.shift && (d->names == N_GO || (pg->scope == SC_SYN &&
+        (id == X_HPOS || id == X_HCMP || id == X_QLANE || id == X_QSTEP || id == X_QFILL ||
+         id == X_LYSOUND || id == X_FSLOT || id == X_MSLOT || id == X_FOP || id == X_FTO || id == X_FFROM))))
+        return;
+#endif
+    v = knob_value(slot, d, *vp, steps);
 #if CLIPPER_SYNTH
     {
         int32_t old = *vp;
@@ -1093,6 +1132,7 @@ UI_SMALL static void ui_input(void)
         monitor_consumed |= glo;
         layer_unlock();
         monitor_open = !monitor_open;
+        ui.hot_t = 0;
         ui.force = 1;
         enc_drop();
         return;
@@ -1106,6 +1146,7 @@ UI_SMALL static void ui_input(void)
                 continue;
             monitor_consumed |= bit;
             monitor_open = 0;
+            ui.hot_t = 0;
             vis_on = 0;
             if (cur_fam() != fam)
                 open_family(fam);
@@ -1115,14 +1156,17 @@ UI_SMALL static void ui_input(void)
         }
         if (home == BT_TAP || (fm1_in.buttons & (1u << panel.btn[B_HOME]))) {
             monitor_open = 0;
+            ui.hot_t = 0;
             ui.home_t0 |= 2u; /* suppress HOME tap on release */
             ui.force = 1;
         } else {
             for (k = 0; k < MON_COUNT; k++) {
                 s = panel_enc(EN_K1 + k);
                 if (s) {
-                    monitor_pct[k] = (uint8_t)clamp(monitor_pct[k] + s, 0, 100);
+                    monitor_pct[k] = fm1_in.shift ? 100 : (uint8_t)clamp(monitor_pct[k] + s, 0, 100);
                     panel_cc(k, monitor_pct[k], 0, 100);
+                    ui.hot_col = (uint8_t)k;
+                    ui.hot_t = 60;
                 }
             }
         }
@@ -1320,13 +1364,13 @@ UI_SMALL static void ui_input(void)
         if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || page_desc(pg, k, &hv) ||
             (pg->graph == GR_USER && k == 0u)) {     /* (not an empty column, nor "DRUM TRACK") */
             ui.hot_col = (uint8_t)k;
-            ui.hot_t = 40;
+            ui.hot_t = 60;
         }
         if (ui.home) {
             int16_t *vp;
             const param_desc_t *d = home_param(k, &vp);
             int32_t old = *vp;
-            *vp = (int16_t)clamp(*vp + accel(EN_K1 + k, s, d->names ? 0 : d->max - d->min), d->min, d->max);
+            *vp = knob_value(k, d, *vp, s);
 #if CLIPPER_SYNTH
             cc_out_knob(k, d, vp, old);                     /* (1.0) CC OUT */
 #endif
