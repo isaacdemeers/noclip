@@ -1,0 +1,9 @@
+{
+  "author": "isaacdemeers",
+  "what": "NOCLIP turns the FM-1 into a 23-engine synth with 407 sounds. Blend USB audio with your playing, move notes in the sequencer and save favourite pages to the black keys. A redesigned display and browser editor keep the controls familiar.",
+  "kinds": ["synth"],
+  "image": "docs/noclip/card.jpg",
+  "color": "#00F89C",
+  "editor": "https://isaacdemeers.github.io/noclip/webapp/editor/",
+  "sounds": "licensed: Clipper generated sets (GPL-3.0-only), VSCO-2 CE, VCSL and Sonic Pi (CC0), optional Greg Sullivan Wurlitzer EP200 (CC BY 3.0). See assets/samples-cc0/ATTRIBUTION.txt and assets/hiphop-pack/CREDITS.txt."
+}

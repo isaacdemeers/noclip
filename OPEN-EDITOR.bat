@@ -2,7 +2,7 @@
 title NOCLIP editor
 cd /d "%~dp0"
 if not exist build\noclip-site\webapp\editor\index.html (
-  echo The editor is not built yet: run INSTALL-CLIPPER.bat first.
+  echo The editor is not built yet: run INSTALL-NOCLIP.bat first.
   pause
   exit /b 1
 )

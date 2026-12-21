@@ -844,7 +844,7 @@ async function editorV7() {
   {   /* the backup check: a SLOOP 2.6 project (FUN6) into Clipper 0.4 stops before writing; 0.4.1 reads it */
     const f6 = Uint8Array.of(0x36, 0x4E, 0x55, 0x46), f5 = Uint8Array.of(0x35, 0x4E, 0x55, 0x46);
     ok(E.bkProjFormat(f6) === 6 && E.bkProjFormat(f5) === 5 && E.bkProjFormat(Uint8Array.of(1, 2, 3, 4)) === 0
-      && E.bkDevFormat({ version: "FELUCCA NOCLIP 1.0.0", pcount: 126 }) === 6 && E.bkDevFormat({ version: "CLIPPER 0.4", pcount: 86 }) === 5 && E.bkDevFormat({ version: "CLIPPER 0.4.1", pcount: 86 }) === 6
+      && E.bkDevFormat({ version: "FELUCCA NOCLIP 1.0.1", pcount: 126 }) === 6 && E.bkDevFormat({ version: "CLIPPER 0.4", pcount: 86 }) === 5 && E.bkDevFormat({ version: "CLIPPER 0.4.1", pcount: 86 }) === 6
       && E.bkDevFormat({ version: "SLOOP 2.6", pcount: 71 }) === 6 && E.bkDevFormat({ version: "FELUCCA SLOOP 2.5", pcount: 61 }) === 5,
       "backup: the project format each firmware reads (Clipper 0.4.1 reads SLOOP 2.6's FUN6)");
   }
@@ -1675,7 +1675,7 @@ async function packages() {
   const logical = py(`import sys; raw = open(sys.argv[1], "rb").read()
 sys.stdout.buffer.write(b"".join(raw[i * 48:i * 48 + 47] for i in range(20)) + raw[960:])`, pkg);
   ok(eq(logicalImage(raw), logical), "fm1pkg.js logicalImage");
-  ok(/^FM-1_9\d\d$/.test(productOf(raw)), "fm1pkg.js productOf");
+  ok(/^FM-1_0000$/.test(productOf(raw)), "fm1pkg.js productOf");
 }
 
 /* ------------------------------------------------- update protocol (fm1ota.js) --- */
@@ -1684,7 +1684,7 @@ const UPGRADE = [0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7];
 
 /* an FM-1 on WebMIDI: identity, then "device asks, host answers" reads of the image */
 class FakeFM1 {
-  constructor(image, { unplugAfter = Infinity, finalIdentity = "FM-1_900" } = {}) {
+  constructor(image, { unplugAfter = Infinity, finalIdentity = "FM-1_0000" } = {}) {
     this.image = image; this.unplugAfter = unplugAfter; this.served = 0; this.bad = 0;
     this.finalIdentity = finalIdentity;
     this.access = { inputs: new Map(), outputs: new Map() };
@@ -1722,7 +1722,7 @@ class FakeFM1 {
       this.waiting = null;
       this.served++;
       if (this.served >= this.unplugAfter) { this.input.state = this.output.state = "disconnected"; return; }
-      if (addr === 0xE0000000) setTimeout(() => this.boot("ota-FM-1_900", "Felucca Update"), 300);
+      if (addr === 0xE0000000) setTimeout(() => this.boot("ota-FM-1_0000", "Felucca Update"), 300);
       else if (addr === 0xF0000000) setTimeout(() => this.boot(this.finalIdentity, "Felucca"), 300);
       else this.next();
     }
@@ -1779,29 +1779,29 @@ async function updater() {
   const image = Uint8Array.from({ length: 0x2000 }, (_, i) => (i * 7) & 0xFF);
   const dev = new FakeFM1(image);
   const steps = [];
-  const got = await new Updater(dev.access).install(image, "FM-1_900", (k) => steps.push(k));
-  ok(got === "FM-1_900" && dev.bad === 0 && steps.includes("write") && steps.at(-1) === "done",
+  const got = await new Updater(dev.access).install(image, "FM-1_0000", (k) => steps.push(k));
+  ok(got === "FM-1_0000" && dev.bad === 0 && steps.includes("write") && steps.at(-1) === "done",
     `fm1ota.js: install: running firmware -> loader -> Felucca (${dev.served} reads)`);
 
   const rescue = new FakeFM1(image);
   rescue.boot("FM-1_000", "Felucca");
-  const recovered = await new Updater(rescue.access).install(image, "FM-1_900");
-  ok(recovered === "FM-1_900" && rescue.bad === 0, "fm1ota.js: recovery mode -> loader -> normal firmware");
+  const recovered = await new Updater(rescue.access).install(image, "FM-1_0000");
+  ok(recovered === "FM-1_0000" && rescue.bad === 0, "fm1ota.js: recovery mode -> loader -> normal firmware");
   const failedBoot = new FakeFM1(image, { finalIdentity: "FM-1_000" });
   const rescueSteps = [];
-  const bootError = await new Updater(failedBoot.access).install(image, "FM-1_900", (k) => rescueSteps.push(k)).then(() => null, (e) => e);
+  const bootError = await new Updater(failedBoot.access).install(image, "FM-1_0000", (k) => rescueSteps.push(k)).then(() => null, (e) => e);
   ok(bootError?.code === "mismatch" && !rescueSteps.includes("done"), "fm1ota.js: boot into recovery is not reported as successful installation");
 
   const dev2 = new FakeFM1(image, { unplugAfter: 3 });
-  dev2.boot("ota-FM-1_900", "Felucca Update");
+  dev2.boot("ota-FM-1_0000", "Felucca Update");
   const t0 = Date.now();
   const done = await new Updater(dev2.access).resume(image);
   ok(done === false && Date.now() - t0 < 6000, "fm1ota.js: unplugged during the write -> stops at once");
 
   const dev3 = new FakeFM1(image, { unplugAfter: 2 });
-  const e = await new Updater(dev3.access).install(image, "FM-1_900").then(() => null, (x) => x);
+  const e = await new Updater(dev3.access).install(image, "FM-1_0000").then(() => null, (x) => x);
   ok(e && e.code === "lost", "fm1ota.js: unplugged in step 1 -> error code 'lost'");
-  const e2 = await new Updater({ inputs: new Map(), outputs: new Map() }).install(image, "FM-1_900").then(() => null, (x) => x);
+  const e2 = await new Updater({ inputs: new Map(), outputs: new Map() }).install(image, "FM-1_0000").then(() => null, (x) => x);
   ok(e2 && e2.code === "notfound", "fm1ota.js: no device -> error code 'notfound'");
   const stock = new FakeFM1(image);
   stock.boot("ota-FM-1_015", "FM-1 Update");
@@ -1812,7 +1812,7 @@ async function updater() {
   const st = [];
   const r4 = await new Updater(back.access).resume(image, (k) => st.push(k), { product: "FM-1_015" });
   ok(r4 === true && back.bad === 0 && st.at(-1) === "done", "fm1ota.js: return to official: its own loader resumed, V15 checked when back");
-  const wrong = new FakeFM1(image, { finalIdentity: "FM-1_900" });
+  const wrong = new FakeFM1(image, { finalIdentity: "FM-1_0000" });
   wrong.boot("ota-FM-1_015", "FM-1 Update");
   const e5 = await new Updater(wrong.access).resume(image, null, { product: "FM-1_015" }).then(() => null, (x) => x);
   ok(e5 && e5.code === "mismatch", "fm1ota.js: return to official: another firmware coming back is not 'done'");

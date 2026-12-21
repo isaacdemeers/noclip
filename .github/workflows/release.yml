@@ -1,0 +1,79 @@
+name: NOCLIP release
+on:
+  push:
+    tags: ['v*']
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check release metadata
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+          python3 tools/sync_version.py --check
+          python3 -m json.tool fmhub.json >/dev/null
+          test -s docs/noclip/card.jpg
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install build dependencies
+        run: |
+          python3 -m pip install Pillow
+          sh tools/get_toolchain.sh
+          git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK"
+      - name: Build and test
+        run: |
+          sh build.sh
+          python3 tests/install_test.py
+          cc -Ifirmware/hal -Ifirmware/src tests/ota_test.c -o build/ota_test
+          build/ota_test build/felucca.fwsc
+          export AC79_SDK="$HOME/fw-AC79_AIoT_SDK"
+          head -c 200000 build/felucca.bin > build/old_app.bin
+          python3 tools/fm1pkg_make.py build/old_app.bin build/loader/ota.bin build/old.fwsc
+          cc tests/ldr_test.c -o build/ldr_test
+          build/ldr_test build/old.fwsc build/felucca.fwsc
+          node web/test_web.mjs
+          python3 web/make_site.py build/felucca.fwsc "$(cat VERSION)" build/release-site
+          cmp build/felucca.fwsc "build/release-site/firmware/noclip-$(cat VERSION).fwsc"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: build/release-site/firmware/*.fwsc
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/release-site
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "noclip-${GITHUB_REF_NAME#v}.fwsc" --repo "$GITHUB_REPOSITORY" --verify-tag --title "NOCLIP ${GITHUB_REF_NAME#v}" --generate-notes
+  pages:
+    needs: release
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

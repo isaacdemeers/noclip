@@ -19,7 +19,7 @@
   web/make_site.py build/felucca-X.Y.fwsc X.Y OUT_DIR [--beta]
   (--beta: web/beta_banner.html at the top of the installer: the beta channel, docs/beta)
 
-The package identity (FM-1_9xx) is read from the package; the device reports it
+The package identity (FM-1_0000) is read from the package; the device reports it
 after the install.
 """
 import base64
@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ONLINE = "http://127.0.0.1:8767/"               # (the offline editor's links)
+ONLINE = "https://isaacdemeers.github.io/noclip/"               # (the offline editor's links)
 
 
 def embed_type(html):
@@ -122,8 +122,8 @@ def main(pkg, version, out):
     pkg, out = Path(pkg), Path(out)
     raw = pkg.read_bytes()
     product = product_of(raw)
-    if not re.fullmatch(r"FM-1_9\d\d", product):
-        raise SystemExit(f"{pkg}: identity {product!r} is not a Felucca package (FM-1_9xx)")
+    if not re.fullmatch(r"FM-1_0000", product):
+        raise SystemExit(f"{pkg}: identity {product!r} is not a NOCLIP package (FM-1_0000)")
     if b"FELUCCA-LOADER-1" not in raw:              # marker of firmware/loader
         raise SystemExit(f"{pkg}: no Felucca update loader in it")
     html = embed_type((HERE / "index_pkg.html").read_text(encoding="utf-8"))

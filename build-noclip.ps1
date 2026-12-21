@@ -1,12 +1,13 @@
-# NOCLIP 1.0.0: build the firmware, then open the browser installer.
+# NOCLIP: build the firmware, then open the browser installer.
 # Uses the same tools as SLOOP (WSL MinUI-Build, the JieLi toolchain) and the three AC79 SDK files in
 # build\deps\ac79 (copied from the SLOOP folder the first time if they are not here yet).
 # Port 8767 (SLOOP uses 8766): a SLOOP window left open does not get mixed up with this one.
 param([string]$Voices = "8")
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+$Version = (Get-Content "$PSScriptRoot/VERSION" -Raw).Trim()
 Write-Host ""
-Write-Host "  N O C L I P   1.0.0   ($Voices voices)" -ForegroundColor White
+Write-Host "  N O C L I P   $Version   ($Voices voices)" -ForegroundColor White
 Write-Host "  ---- ---- ---- ----" -ForegroundColor DarkGray
 if ($Voices -notin @("8", "12", "16")) { throw "Voices: 8, 12 or 16" }
 $sdk = "build\deps\ac79"
@@ -29,7 +30,7 @@ Remove-Item Env:FELUCCA_SLICE -ErrorAction SilentlyContinue
 python tools/build_windows.py --distro MinUI-Build --toolchain /root/fm1-codex-deps/jieli/toolchain --sdk $sdk --slice 0 --nvoice $Voices
 if ($LASTEXITCODE -ne 0) { throw "The build failed" }
 Write-Host "== Making the installer site" -ForegroundColor Cyan
-python web/make_site.py build/felucca.fwsc 1.0.0 build/noclip-site
+python web/make_site.py build/felucca.fwsc $Version build/noclip-site
 if ($LASTEXITCODE -ne 0) { throw "make_site failed" }
 Write-Host ""
 Write-Host "Installer: http://localhost:8767/webapp/installer/  (Chrome or Edge, FM-1 on USB)" -ForegroundColor Green

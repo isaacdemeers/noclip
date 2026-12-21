@@ -1,4 +1,4 @@
-# Building Clipper
+# Building NOCLIP
 
 The build makes three files in `build/`:
 
@@ -10,10 +10,10 @@ The build makes three files in `build/`:
 
 ## Windows (WSL)
 
-`INSTALL-CLIPPER.bat` (`INSTALL-CLIPPER.bat 12` or `16` for more voices) runs `build-clipper.ps1`:
+`INSTALL-NOCLIP.bat` (`INSTALL-NOCLIP.bat 12` or `16` for more voices) runs `build-noclip.ps1`:
 it builds in the WSL distribution `MinUI-Build` with the JieLi toolchain at
 `/root/fm1-codex-deps/jieli/toolchain` (SLOOP's setup; edit the `build_windows.py` line of
-`build-clipper.ps1` if yours differ), makes the site and opens the installer on
+`build-noclip.ps1` if yours differ), makes the site and opens the installer on
 `http://localhost:8767/webapp/installer/` (SLOOP uses 8766). It needs Python 3 with Pillow on
 Windows and the three SDK files (below) in `build/deps/ac79`: the first run copies them from a
 SLOOP folder next to this one (`..\sloop-fm1`, `..\SLOOP`) or from `CLIPPER_SDK`.
@@ -46,32 +46,24 @@ On Linux x86-64 the toolchain runs natively and Docker is not needed.
 ## Build
 
 ```
-./build.sh
+sh build.sh
 ```
 
 `JIELI_TOOLCHAIN` and `AC79_SDK` override the default locations
 (`~/.jieli/toolchain`, `~/fw-AC79_AIoT_SDK`).
 
-`./build.sh --release 0.9-beta` makes a release build: the package identity becomes
-`FM-1_909` and the version string `0.9-BETA`; the package is `build/felucca-0.9-beta.fwsc`.
+## Versions and releases
 
-Build options (environment, `0` or `1`; defaults in `firmware/src/felucca.c`):
+The [VERSION](VERSION) file sets the firmware version. After changing it, run
+`python3 tools/sync_version.py` and review the diff. Check consistency with
+`python3 tools/sync_version.py --check`.
 
-| Flag | Default | |
-| --- | --- | --- |
-| `FELUCCA_FLASH` | 1 | settings, presets and projects in flash |
-| `FELUCCA_OTA` | 1 | update entry (needs `FELUCCA_FLASH`) |
-| `FELUCCA_CDC` | 1 | USB serial console |
-| `FELUCCA_UAC` | 1 | USB audio input: the master output, 44.1 kHz stereo (after Felucca 1.0) |
-| `FELUCCA_UART` | 1 | TRS MIDI IN (the 3.5 mm jack) |
+For a versioned local package, run `sh build.sh --release "$(cat VERSION)"`.
+This writes `build/noclip-X.Y.Z.fwsc` with the fixed identity `FM-1_0000`.
+Use the standard build above for the test and installer commands below.
 
-## Samples
-
-The Clipper synth (`CLIPPER_SYNTH 1`, the default) has no built-in samples: SAMPLE and GRAIN
-play the four user slots sent from the editor, and the flash goes to synthesis. The CC0
-instrument and drum samples in `assets/samples-cc0/` (Versilian Studios VSCO-2 CE and VCSL,
-Sonic Pi for SCRCH: see `ATTRIBUTION.txt` there) are only built into the groovebox
-(`CLIPPER_SYNTH 0`, which the tests use).
+The [release workflow](.github/workflows/release.yml) builds and tests the tagged
+sources, publishes the package and deploys the site. See [Publication](README.md#publication).
 
 ## Tests
 
@@ -83,7 +75,7 @@ Runs the host tests (flash storage, user presets, MIDI parser, update entry, upd
 loader, every synth engine and page, the modulation matrix, the MOD SEQ, the filter models,
 VINTAGE, the tunings, the arpeggiator, both cores, a click test of the whole mix, project
 formats, the groovebox's 4-track mix, the regression suite, the command-line installer)
-and, with Node.js, the web page tests. `HOST_ONLY=1` skips what needs the JieLi toolchain. Run it after `./build.sh`
+and, with Node.js, the web page tests. `HOST_ONLY=1` skips what needs the JieLi toolchain. Run it after `sh build.sh`
 (it uses `build/` and needs `AC79_SDK` set as for the build).
 
 The regression suite (`tests/regress.c`, built as the groovebox, `CLIPPER_SYNTH 0`) renders
@@ -98,7 +90,7 @@ the hashes; `BUDGET_UPDATE=1` does the same for the cost files.
 
 ## Install
 
-On Windows, `INSTALL-CLIPPER.bat` builds and opens the web installer (Chrome or Edge). The
+On Windows, `INSTALL-NOCLIP.bat` builds and opens the web installer (Chrome or Edge). The
 `.fwsc` of each release is on the GitHub releases page.
 
 From the command line (needs `pip3 install mido python-rtmidi`):
@@ -112,19 +104,9 @@ Or, to install your own build from the web installer, make a local copy of the s
 (Web MIDI needs a secure context):
 
 ```
-python3 web/make_site.py build/felucca.fwsc dev /tmp/felucca-site
-cd /tmp/felucca-site && python3 -m http.server 8000
-# open http://localhost:8000/webapp/installer/
+python3 web/make_site.py build/felucca.fwsc "$(cat VERSION)" build/noclip-site
+python3 -m http.server 8767 --bind 127.0.0.1 --directory build/noclip-site
+# open http://127.0.0.1:8767/webapp/installer/
 ```
 
-Installing firmware is at your own risk. If an install fails and the FM-1 no longer
-starts, recovery needs [FM-1-transporter](https://github.com/kurogedelic/FM-1-transporter).
-
-## Publishing a release on GitHub
-
-`PUBLISH-GITHUB.bat` (Windows, after `INSTALL-CLIPPER.bat` has built the firmware) publishes from the CLIPPER folder with
-your own Git and GitHub CLI login: the source from `clipper-1.3.bundle` to `YOUR-NAME/clipper-fm1` (created if needed;
-an existing repository with another history stops it, nothing is forced on `main`), the tag and the release
-`v1.3` (notes: `docs/release-1.3.md`, the `.fwsc` package and the demo WAV attached), and the installer and
-the editor (`build/clipper-site`) on GitHub Pages (branch `gh-pages`, replaced each time):
-`https://YOUR-NAME.github.io/clipper-fm1/webapp/installer/`. `PUBLISH-GITHUB.bat -Repo another-name` for another name.
+Back up your data using the editor before installing.

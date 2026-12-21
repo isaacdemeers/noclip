@@ -1,9 +1,11 @@
-# NOCLIP 1.0.0 · M-VAVE FM-1
+# NOCLIP 1.0.1 · M-VAVE FM-1
 
 NOCLIP transforme le FM-1 en synthétiseur polyphonique à **23 moteurs**. Choisis un son parmi plus de 400 presets, joue un accord, enregistre une boucle et accompagne une piste envoyée par ton ordinateur en USB. Le mixeur du FM-1 permet de doser les deux sources au casque.
 
+[Installer NOCLIP](https://isaacdemeers.github.io/noclip/) · [Éditeur](https://isaacdemeers.github.io/noclip/webapp/editor/) · [Visuel The Firmware Hub](docs/noclip/card.jpg) · [Compilation](BUILDING.md) · [Licences héritées de Felucca](LICENSING.md) · [Publication](#publication)
+
 ![Simulation du démarrage de NOCLIP et de l’éclairage du clavier](docs/noclip/intro.gif)
-# NOCLIP 1.0.0 · Guide des fonctionnalités
+# NOCLIP 1.0.1 · Guide des fonctionnalités
 
 [Accueil et installation](README.md) · [Commandes](#commandes) · [Moteurs](#les-23-moteurs) · [Modulation](#modulation) · [Effets](#effets-et-filtres) · [Séquenceur](#séquenceur) · [USB](#audio-usb-et-mixeur) · [MIDI](#midi) · [Réglages](#personnalisation) · [Sauvegardes](#sons-projets-et-éditeur)
 
@@ -236,3 +238,13 @@ Ouvre [l’éditeur local](http://127.0.0.1:8767/webapp/editor/) dans Chrome ou 
 L’éditeur permet de modifier les paramètres en direct, d’éditer les sons HYBRID et FMX en détail, de tracer les pistes MOD SEQ et de travailler les motifs avec générateurs, outils de sélection et lignes de vélocité.
 
 Il propose aussi les bibliothèques de sons et de motifs, l’annulation, la comparaison A/B, la génération aléatoire, l’import de banques DX7 `.syx`, de tables d’ondes WAV et de gammes Scala `.scl`, ainsi que la sauvegarde et la restauration complètes du FM-1.
+
+## Publication
+
+NOCLIP dérive de [Clipper](https://github.com/isod89/clipper-fm1), SLOOP et Felucca. Son identifiant USB et de paquet reste `FM-1_0000`. Le mode de secours conserve `FM-1_000`.
+
+1. Dans **Settings → Pages**, sélectionner **GitHub Actions**. Si les déploiements de l’environnement `github-pages` sont restreints, autoriser les tags de version `v*`.
+2. Pour une nouvelle version, modifier `VERSION` au format X.Y.Z puis lancer `python3 tools/sync_version.py`. Vérifier les changements et les enregistrer dans Git avec le firmware.
+3. Sauvegarder les données, tester le paquet sur un FM-1 depuis V15 et depuis un autre firmware, vérifier son identité USB et tester le retour au firmware précédent.
+4. Sur le commit validé, lancer `git tag "v$(cat VERSION)"` puis `git push origin "v$(cat VERSION)"`. Le workflow vérifie les versions, compile, teste, publie le paquet dans GitHub Releases et déploie le site. Comparer le paquet publié au paquet testé avant de confirmer l’essai sur le Hub.
+5. Pour la première publication, vérifier la disponibilité de l’identifiant et les crédits des sons dans `fmhub.json`, puis [soumettre le dépôt public](https://thefirmwarehub.com/submit/) et confirmer par e-mail. Le Hub suit ensuite les releases du dépôt.
