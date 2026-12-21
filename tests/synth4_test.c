@@ -584,6 +584,16 @@ int main(void)
     t_project();
     t_fun6();
     t_userbank();
+    trk[0].p[P_TFLT] = -12;
+    song.g[G_FILT] = -27;
+    extra_hp[FILTER_FX] = 33;
+    extra_hp[FILTER_BUS] = 14;
+    proj_capture(&pj);
+    extra_hp[FILTER_FX] = extra_hp[FILTER_BUS] = 0;
+    trk[0].p[P_TFLT] = song.g[G_FILT] = 0;
+    proj_apply(&pj, 1);
+    ok(trk[0].p[P_TFLT] == -12 && song.g[G_FILT] == -27 &&
+       extra_hp[FILTER_FX] == 33 && extra_hp[FILTER_BUS] == 14, "project retains both filter pairs");
     printf(fails ? "synth4: %d FAILED\n" : "synth4: all passed\n", fails);
     return fails;
 }

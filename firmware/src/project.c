@@ -612,7 +612,6 @@ UI_SMALL static void proj_x10_seal(proj_x10_t *x, uint32_t sum)
 {
     x->magic = PROJ_X10_MAGIC;
     x->sum = sum;
-    x->rsv[0] = x->rsv[1] = x->rsv[2] = 0;
     x->chk = proj_hash(x, sizeof *x - 4u);
 }
 UI_SMALL static const int8_t *proj_x10_of(const project_t *p)   /* p's 1.0 block: in track 3's nudges, else beside it, else 0 */
@@ -679,6 +678,10 @@ UI_SMALL static void proj_capture(project_t *p)        /* what is playing now, a
     {   /* (after 1.2) and beside it, whatever track 3 holds */
         proj_x10_t *x = &proj_x10s[proj_x10_at(p)];
         proj_x10_fill(x->m);
+        /* Use two previously zero bytes, covered by the existing checksum. */
+        x->rsv[0] = extra_hp[FILTER_FX];
+        x->rsv[1] = extra_hp[FILTER_BUS];
+        x->rsv[2] = 0;
         proj_x10_seal(x, p->sum);
     }
 #endif
@@ -691,6 +694,10 @@ UI_SMALL static void proj_apply(const project_t *p, int all)
 {
     uint32_t i, k;
 #if CLIPPER_SYNTH
+    const proj_x10_t *ext = &proj_x10s[proj_x10_at(p)];
+    int valid = proj_x10_valid(ext) && ext->sum == p->sum;
+    extra_hp[FILTER_FX] = valid ? ext->rsv[0] : 0;
+    if (all) extra_hp[FILTER_BUS] = valid ? ext->rsv[1] : 0;
     const int8_t *xm = proj_x10_of(p);                  /* (1.0's values: track 3's nudges, or beside the project) */
 #endif
     for (i = 0; i < PROJ_NG; i++)
@@ -1016,6 +1023,11 @@ typedef struct {
     clip_side_t a;
 #if CLIPPER_SYNTH
     tune_side_t tu;
+    /* Independent extension. Older settings retain their original CRCs. */
+    struct {
+        uint8_t version, ease, keys[9], pad;
+        uint32_t crc;
+    } ux;
 #endif
 } side2_t;
 _Static_assert(sizeof(clip_side_t) == 44u && sizeof(side2_t) <= ST_SIDE_MAX, "the side record");
@@ -1035,6 +1047,10 @@ UI_SMALL static void side_fill(side2_t *s)                    /* what the side r
     memcpy(r->fav, fav, sizeof fav);
     r->crc = st_crc32(r, sizeof *r - 4u);
 #if CLIPPER_SYNTH
+    s->ux.version = 1;
+    s->ux.ease = ease_speed;
+    memcpy(s->ux.keys, shortcuts, sizeof shortcuts);
+    s->ux.crc = st_crc32(&s->ux, sizeof s->ux - 4u);
     s->tu.magic = TUNE_SIDE_MAGIC;
     s->tu.t = tune_cfg;
     s->tu.crc = st_crc32(&s->tu, sizeof s->tu - 4u);
@@ -1056,6 +1072,11 @@ UI_SMALL static void side_take(const side2_t *s)              /* a side record r
         memcpy(fav, r->fav, sizeof fav);
     }
 #if CLIPPER_SYNTH
+    if (s->ux.version == 1 && s->ux.ease <= 3 &&
+        s->ux.crc == st_crc32(&s->ux, sizeof s->ux - 4u)) {
+        ease_speed = s->ux.ease;
+        memcpy(shortcuts, s->ux.keys, sizeof shortcuts);
+    }
     if (s->tu.magic == TUNE_SIDE_MAGIC && s->tu.crc == st_crc32(&s->tu, sizeof s->tu - 4u)) {
         tune_cfg = s->tu.t;
         tune_build();

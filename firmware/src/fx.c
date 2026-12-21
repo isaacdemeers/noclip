@@ -702,6 +702,18 @@ typedef struct {
     int32_t z[4][2];                                    /* the SVF states, per channel */
 } djf_t;
 static djf_t djf, tflt[NTRK];
+#if CLIPPER_SYNTH
+/* Single-sided settings still use the signed project parameter. When both
+ * are active, it holds LP and the project extension carries HP. */
+enum { FILTER_FX, FILTER_BUS, FILTER_MAX = 63 };
+static djf_t hp_stage[2];
+static uint8_t extra_hp[2];
+static int filter_hp(unsigned bus, int raw)
+{
+    if (raw >= 0) return raw;
+    return clamp(extra_hp[bus], 0, clamp(FILTER_MAX + raw, 0, FILTER_MAX));
+}
+#endif
 
 /* the knob v -> this block's coefficients in *c; 0 = bypassed (nothing to do) */
 static int djf_block(djf_t *f, int32_t v, tsvf_t *c)
@@ -724,7 +736,13 @@ static int djf_block(djf_t *f, int32_t v, tsvf_t *c)
     }
     if (!f->mode)
         return 0;
+#if CLIPPER_SYNTH
+    /* Both edges use the same cutoff scale, meeting at the same coefficient. */
+    int depth = clamp(v, -FILTER_MAX, FILTER_MAX);
+    to = (f->mode < 0 ? (127 << 8) : 0) + depth * (127 << 8) / FILTER_MAX;
+#else
     to = f->mode < 0 ? (v < 0 ? (127 << 8) + v * 90 * 4 : 127 << 8) : (v > 0 ? v * 90 * 4 : 0);
+#endif
     f->cut += clamp(to - f->cut, -384, 384);            /* ~1.5 index a block */
     if (!v && f->cut == to) {
         f->mode = 0;                                    /* fully open again: off */
@@ -1290,7 +1308,18 @@ static void mix_part1(track_t *t, uint32_t n)
         {
             tsvf_t fc;                                  /* the track's FILTER (P_TFLT), after the SLICER */
             djf_t *f = &tflt[(uint32_t)(t - trk) % NTRK];
-            if (djf_block(f, t->p[P_TFLT], &fc)) {
+            int raw = t->p[P_TFLT];
+#if CLIPPER_SYNTH
+            if (t == trk) {
+                djf_t *hp = &hp_stage[FILTER_FX];
+                if (djf_block(hp, filter_hp(FILTER_FX, raw), &fc)) {
+                    tflt_run(hp, &fc, b, n, 0);
+                    if (part_side_on) tflt_run(hp, &fc, part_side, n, 1);
+                }
+                if (raw > 0) raw = 0;
+            }
+#endif
+            if (djf_block(f, raw, &fc)) {
                 tflt_run(f, &fc, b, n, 0);
 #if CLIPPER_SYNTH
                 if (part_side_on)                       /* (1.0) SPREAD's side through the same filter (its own state) */
@@ -1458,7 +1487,16 @@ static void dust_process(int32_t *l, int32_t *r, uint32_t n)
 static void djf_process(int32_t *l, int32_t *r, uint32_t n)
 {
     tsvf_t c;
-    if (!djf_block(&djf, song.g[G_FILT], &c))
+    int raw = song.g[G_FILT];
+#if CLIPPER_SYNTH
+    djf_t *hp = &hp_stage[FILTER_BUS];
+    if (djf_block(hp, filter_hp(FILTER_BUS, raw), &c)) {
+        djf_run(hp, &c, l, n, 0);
+        djf_run(hp, &c, r, n, 1);
+    }
+    if (raw > 0) raw = 0;
+#endif
+    if (!djf_block(&djf, raw, &c))
         return;
     djf_run(&djf, &c, l, n, 0);
     djf_run(&djf, &c, r, n, 1);

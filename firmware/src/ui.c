@@ -248,10 +248,12 @@ UI_SMALL static void cursor_fix(void)                           /* LEN got short
 /* ---- 1.0, after SLOOP 2.7.2: SEQ > NOTES, the note editor (after Melodee's NOTES page, keremimo, GPL-3.0: the idea,
  * not its code). The note under edit: step ui.cursor, note ui.note_k of its chord. KNOB 1 walks the notes (a chord's one
  * by one) and the empty steps; a note's TIEs are its length, not stops. KNOB 2 its pitch, KNOB 3 its length
- * (note_set_len), KNOB 4 its FORCE, PRESETS the zoom; OCT+ held its sheet (SLIDE, NUDGE, FILL, MOVE, COPY, DELETE) */
+ * (note_set_len), KNOB 4 MOVE (SLOOP: FORCE), PRESETS the zoom; OCT+ held its sheet (SLIDE, NUDGE, FILL, MOVE, COPY, DELETE) */
 static const uint8_t NV_ZOOM[4] = {8, 16, 32, 64};
+#if !CLIPPER_SYNTH
 static const char *const FORCE_N[5] = {"GHOST", "SOFT", "NORM", "HARD", "ACC"};
 static const uint8_t F_LVL[4] = {LV_GHOST, LV_SOFT, LV_NORM, LV_HARD};
+#endif
 static const char *const SHEET_N[6] = {"SLIDE", "NUDGE", "FILL", "MOVE", "COPY", "DELETE"};
 static const char *const FILL_N[3] = {"NORMAL", "FILL", "NO FILL"};
 UI_SMALL static void note_walk(int32_t dir)
@@ -281,12 +283,14 @@ UI_SMALL static uint32_t note_force(const step_t *st, uint32_t k)   /* 0 GHOST .
         return 4u;
     return l == LV_GHOST ? 0u : l == LV_SOFT ? 1u : l == LV_HARD ? 3u : 2u;
 }
+#if !CLIPPER_SYNTH
 UI_SMALL static void note_force_set(step_t *st, uint32_t k, uint32_t f)
 {
     uint32_t sh = 2u * k;
     st->lvl = (uint8_t)((st->lvl & ~(3u << sh)) | (uint32_t)F_LVL[f > 3u ? 3u : f] << sh);
     st->flags = (uint8_t)((st->flags & ~SF_ACCENT) | (f == 4u ? SF_ACCENT : 0u));
 }
+#endif
 UI_SMALL static uint8_t drop2(uint32_t v, uint32_t k)            /* a 2-bit field per note: note k's taken out */
 {
     return (uint8_t)((v & ((1u << (2u * k)) - 1u)) | ((v >> (2u * k + 2u)) << (2u * k)));
@@ -338,7 +342,7 @@ UI_SMALL static int step_free(const track_t *t, uint32_t i)     /* nothing there
 }
 /* a note (its step, TIEs, nudge, fill, locks) one step on or back (copy: to just after it, the original stays);
  * the steps it goes to must be free, inside the pattern. Returns where it is now, or -1 */
-UI_SMALL static int32_t note_shift(track_t *t, uint32_t i, int32_t dir, int copy)
+UI_SMALL static int32_t note_destination(const track_t *t, uint32_t i, int32_t dir, int copy)
 {
     uint32_t len = trk_len(t), n = note_len(t, i), j, to;
     if (!step_on(&t->step[i]) || note_span(t, i) != n)
@@ -349,11 +353,16 @@ UI_SMALL static int32_t note_shift(track_t *t, uint32_t i, int32_t dir, int copy
     for (j = 0; j < n; j++)
         if ((to + j < i || to + j >= i + n) && !step_free(t, to + j))
             return -1;
+    return (int32_t)to;
+}
+UI_SMALL static void note_shift(track_t *t, uint32_t i, uint32_t to, int copy)
+{
+    uint32_t n = note_len(t, i), j;
     fm1_irq_off();
     if (copy) {
         for (j = 0; j < n; j++)
             t->step[to + j] = t->step[i + j];
-    } else if (dir > 0) {
+    } else if (to > i) {
         for (j = n; j > 0; j--)
             t->step[i + j] = t->step[i + j - 1u];
         step_clear(&t->step[i]);
@@ -382,7 +391,6 @@ UI_SMALL static int32_t note_shift(track_t *t, uint32_t i, int32_t dir, int copy
         step_fill_set(t, i, FC_NORM);
     }
     fm1_irq_on();
-    return (int32_t)to;
 }
 /* OCT+ on the NOTES page: a tap acts on release (the octave, as everywhere), a hold (0.4 s) opens the sheet. Returns
  * pressed without OCT+ while it is down; *ev: 1 tapped, 2 held. OCT- pressed meanwhile: OCT+ as before */

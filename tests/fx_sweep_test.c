@@ -122,6 +122,21 @@ int main(int argc, char **argv)
         }
         song.g[G_EQLOW] = EQ_LOW_C, song.g[G_EQHIGH] = EQ_HIGH_C, song.g[G_COMP] = 0, song.g[G_FILT] = 0;
     }
+    /* A combined setting must actually attenuate both ends of the spectrum. */
+    song.g[G_FILT] = -22;
+    extra_hp[FILTER_BUS] = 22;
+    double power[3] = {0};
+    for (k = 0; k < 3; k++) {
+        fq = k == 0 ? 40 : k == 1 ? 900 : 12000;
+        for (b = 0; b < NB; b++) {
+            for (i = 0; i < CTL; i++) wl[i] = wr[i] = sine(b * CTL + i, 20000);
+            djf_process(wl, wr, CTL);
+            if (b >= NB / 2)
+                for (i = 0; i < CTL; i++) power[k] += (double)wl[i] * wl[i];
+        }
+    }
+    if (power[1] <= 2 * power[0] || power[1] <= 2 * power[2]) bad++;
+    cases++;
     printf("fx sweep: %d of %u cases flagged\n", bad, cases);
     return bad ? 1 : 0;
 }

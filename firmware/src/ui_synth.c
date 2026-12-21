@@ -26,7 +26,7 @@ enum { X_LYMODE, X_LYSOUND, X_LYSPLIT, X_LYLEVEL, X_LYOCT, X_LYPAN, X_LYFILT, X_
        X_MIN, X_MOUT,                                  /* 1.0: GLO > MIDI, the instrument's channels (seq.c midi_in_ch) */
        X_MBEND, X_MLOCAL, X_MPROG, X_MCCO,             /* 1.0: the bend range (voice.c midi_bend), LOCAL, PROG, CC OUT */
        X_MBRTH,                                        /* 1.0: EWI (seq.c midi_breath) */
-       X_ROLL, X_COUNT };
+       X_ROLL, X_EASE, X_COUNT };
 static void mseq_fill(struct track *t, uint32_t l, uint32_t f);
 static const char *const N_QFILL[] = {"--", "RAMP+", "RAMP-", "TRI", "SINE", "SQR", "RND", "FLAT", "INVRT", "SHIFT"};
 enum { QF_NONE, QF_UP, QF_DOWN, QF_TRI, QF_SINE, QF_SQR, QF_RND, QF_FLAT, QF_INV, QF_SHIFT, QF_N };
@@ -51,7 +51,9 @@ static const char *const N_MBRTH[] = {"OFF", "VOL", "V+AT"};
 _Static_assert(X_MIN == 50 && X_MOUT == 51 && X_MBEND == 52 && X_MCCO == 55 && X_MBRTH == 56, "params.c PAGES: MIDI's ids");
 static param_desc_t xd_sound = {"SOUND", F_INT, 0, 0, 0, 0, 0};   /* (its range: the list's length, syn_desc) */
 _Static_assert(X_ROLL == 57, "params.c DISPLAY");
+static const char *const N_EASE[] = {"OFF","SLOW","NORM","FAST"};
 static const param_desc_t XD[X_COUNT] = {
+    [X_EASE] = PE("EASE", N_EASE, 2),
     [X_ROLL] = PE("ROLL", N_ONOFF, 1),
     [X_LYMODE] = PE("MODE", N_LYMODE, LY_OFF),
     [X_LYSPLIT] = {"SPLIT", F_SPLIT, 16, 127, 64, 0, 0},
@@ -602,6 +604,7 @@ UI_SMALL static const param_desc_t *syn_desc(uint32_t id, int16_t **valp)
     case X_MBEND: xv[X_MBEND] = (int16_t)(midi_bend % 25u); *valp = &xv[X_MBEND]; break;
     case X_MLOCAL: xv[X_MLOCAL] = !midi_local_off; *valp = &xv[X_MLOCAL]; break;
     case X_MPROG: xv[X_MPROG] = !midi_pc_off; *valp = &xv[X_MPROG]; break;
+    case X_EASE: xv[id] = ease_speed; *valp = &xv[id]; break;
     case X_ROLL: xv[X_ROLL] = !counter_off; *valp = &xv[X_ROLL]; break;
     case X_MCCO: xv[X_MCCO] = midi_cc_out; *valp = &xv[X_MCCO]; break;
     case X_MBRTH: xv[X_MBRTH] = (int16_t)(midi_breath % 3u); *valp = &xv[X_MBRTH]; break;
@@ -764,6 +767,10 @@ UI_SMALL static void syn_changed(uint32_t id, int16_t *vp)
         break;
     case X_MPROG:
         midi_pc_off = !*vp;
+        settings_later = 1;
+        break;
+    case X_EASE:
+        ease_speed = (uint8_t)*vp;
         settings_later = 1;
         break;
     case X_ROLL:

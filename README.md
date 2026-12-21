@@ -10,14 +10,20 @@ NOCLIP est une version personnalisée de [Clipper 1.3.1](https://github.com/isod
 | --- | --- |
 | Première et dernière touches noires (Fa♯3 et Fa♯5) | Maintenir l’une ou les deux pour activer SHIFT. Ces touches physiques ne jouent plus de note. |
 | SHIFT + rotation de K1 à K4 | Rétablir la valeur par défaut du réglage associé sur HOME ou dans les pages de paramètres. Dans le mixeur, le niveau revient à 100 %. |
+| SEQ → NOTES → K4 (MOVE) | Déplacer la note ou l’accord d’un pas par cran. Le curseur suit le déplacement. Le mouvement s’arrête devant une autre note, une liaison ou une limite du motif. |
 | SHIFT + SELECT | Régler le tempo uniquement sur l’écran principal HOME. |
+| HOME maintenu | Ouvrir les [six pages de personnalisation](docs/noclip/ux5.png). SELECT change de page et K1 à K4 règlent les colonnes. Les touches OCT− et OCT+ restent sans effet ici. |
+| HOME bref dans le menu | Fermer le menu et revenir à HOME, y compris depuis ABOUT. Les réglages sont enregistrés à l’arrêt de la lecture. |
+| SYS → CAL / ABOUT | Tourner K2 à droite deux fois pour confirmer le calibrage, ou à gauche pour annuler avant confirmation. Tourner K3 à droite pour lire ABOUT. SELECT revient à SYS. |
 | SELECT seul | Sur HOME, envoi MIDI seul. Dans une famille de pages, parcourir les sous-pages. Dans le menu système, changer de section. |
 | SHIFT + GLO | Ouvrir le mixeur depuis l’écran de jeu. Relâcher les touches pour régler les niveaux. |
-| GLO → DISPLAY → ROLL | KNOB 1 vers la gauche pour afficher les chiffres immédiatement (OFF), vers la droite pour les faire défiler (ON par défaut). Le mouvement des curseurs reste fluide. |
+| GLO → DISPLAY → ROLL | KNOB 1 vers la gauche pour afficher les chiffres immédiatement (OFF), vers la droite pour les faire défiler (ON par défaut). EASE règle le mouvement des curseurs. |
 | GLO seul | Hors mixeur, accès habituel aux pages globales et aux commandes de jeu par appui long. |
 | HOME ou SHIFT + GLO dans le mixeur | Revenir à la page précédente. |
 | ENV, LFO, FX, SEL, EDIT, GLO, SAVE, ARP ou SEQ dans le mixeur | Passer directement à la page du bouton choisi. GLO seul ouvre les réglages globaux. |
-| SHIFT + autres touches noires | Réservées pour de futures commandes. Les touches pressées avec SHIFT restent silencieuses jusqu’à leur relâchement, même si SHIFT est relâché en premier. |
+| SHIFT + maintien d’une touche noire intérieure | Maintenir 0,7 s jusqu’à « SHORTCUT SAVED ». Mémorise la page actuelle et remplace le raccourci précédent. |
+| SHIFT + appui court sur une touche noire intérieure | Au relâchement, rappelle la page sans jouer de note. Les neuf touches sont indépendantes. Une page FMX demande que le moteur FMX soit actif. |
+| GLO → DISPLAY → EASE | K2 règle la vitesse des curseurs et des listes. OFF est instantané, puis SLOW, NORM (par défaut) et FAST. ROLL reste indépendant. |
 
 Les deux touches SHIFT s’allument dès l’appui sur l’une d’elles. Si les deux sont enfoncées, SHIFT reste actif jusqu’au dernier relâchement. Dans le mixeur, SHIFT et GLO restent allumées après relâchement. Ce rappel lumineux ne verrouille pas le clavier en mode SHIFT. Quand on quitte le mixeur, la LED suit la page choisie.
 
@@ -67,8 +73,8 @@ Le flux est stéréo PCM 16 bits à 44,1 ou 48 kHz. La lecture arrive directemen
 - Fond noir pur `#000000`. Les quatre colonnes utilisent dans l’ordre le vert menthe `#00F89C`, l’abricot `#FFC410`, le corail `#FF3830` et le cyan `#00D4FF`, converties au format RGB565 de l’écran.
 - Flèche SHIFT intégrée au bandeau pour éviter le clignotement pendant le réglage du tempo.
 - Le tempo du bandeau apparaît uniquement sur HOME. Les pages de réglage affichent le titre au centre et la pagination en bas à droite. Le point cyan USB a été retiré.
-- Dans MASTER, K1 règle DUST, K2 le passe-bas (LP) et K3 le passe-haut (HP). Dans FX → FILTER, K1 règle LP, K2 HP et K3 le modèle de filtre (MODL). Augmenter LP remet HP à zéro et inversement. À zéro des deux côtés, le filtre est désactivé. MASTER agit sur le mix et FX sur le son avant les effets. Les deux pages sont indépendantes.
-- Les [pages FX](docs/noclip/fx-ux3.png) et les réglages sans graphique dédié utilisent des listes à sélection arrondie, y compris pour ON/OFF, ou des curseurs. Pour les listes, le nombre en haut indique la position parmi les choix. Les valeurs bipolaires partent du centre. Les listes de moins de cinq choix commencent à la deuxième ligne. Le défilement progressif des listes est uniquement visuel.
+- Dans MASTER, K1 règle DUST, K2 le passe-bas (LP) et K3 le passe-haut (HP). Dans FX → FILTER, K1 règle LP, K2 HP et K3 le modèle de filtre (MODL). LP part de 0 % en bas et HP de 100 % en haut. Pour resserrer la bande, monter LP ou descendre HP. Si LP monte au-delà de HP, il pousse HP vers le haut et inversement. À 0 % LP et 100 % HP, les deux filtres sont désactivés. SHIFT + rotation réinitialise seulement le côté choisi. MASTER agit sur le mix et FX sur le son avant les effets. Les deux pages sont indépendantes.
+- Les [pages FX](docs/noclip/fx-ux4.png) et les réglages sans graphique dédié utilisent des listes à sélection arrondie, y compris pour ON/OFF, ou des curseurs. Pour les listes, le nombre en haut indique la position parmi les choix. Les valeurs bipolaires partent du centre, y compris dans le bandeau supérieur. Les poignées verticales reprennent une teinte plus sombre de leur colonne au repos et deviennent blanches pendant le réglage. Toutes les listes commencent à la première ligne. Les boutons GO à double chevron reprennent la couleur de leur colonne. Le défilement progressif des listes est uniquement visuel.
 - Les deux enveloppes et les trois LFO affichent leurs courbes. Le séquenceur conserve sa grille et son éditeur de notes.
 - Sous les pas du séquenceur, le dernier potentiomètre utilisé et le nom du réglage apparaissent pendant environ une seconde. Exemple dans [REVERB](docs/noclip/reverb.png) avec K2 ROOM SIZE. Les numéros de CC restent masqués. Les libellés sans nom long conservent leur nom court. Dans les menus, les indications d’octave et HOLD reviennent ensuite si elles sont actives.
 
@@ -81,7 +87,7 @@ Avec Docker Desktop lancé, Python et Pillow, la chaîne de compilation JieLi et
 ```sh
 export PATH="$HOME/.docker/bin:$PWD/.venv/bin:$PATH"
 sh build.sh &&
-python3 web/make_site.py build/felucca.fwsc 1.3.1-NOCLIP-UX3 build/noclip-site &&
+python3 web/make_site.py build/felucca.fwsc 1.3.1-NOCLIP-UX6 build/noclip-site &&
 python3 -m http.server 8767 --bind 127.0.0.1 --directory build/noclip-site
 ```
 
@@ -94,6 +100,9 @@ Ouvrir [l’installateur local](http://127.0.0.1:8767/webapp/installer/) dans Ch
 - **USB4 et USB5** ont séparé la lecture du mixage, retiré les diagnostics temporaires, introduit les quatre couleurs et simplifié le bandeau. Les gains fixes de 75 % puis 150 % ont servi aux essais.
 - **MIX1** remplace le gain fixe par deux niveaux indépendants, rétablit le fond noir et la navigation dans les sous-pages, et réserve les autres touches noires pendant SHIFT.
 
+- **UX6** centre le zéro des petites jauges bipolaires, colore les poignées au repos et remplace FORCE par MOVE sur K4 dans NOTES. [Aperçu de MOD SEQ, REVERB et NOTES](docs/noclip/ux6.png)
+- **UX5** harmonise les [pages du menu HOME](docs/noclip/ux5.png) et anime les [boutons GO](docs/noclip/go.gif). Les chevrons avancent au repos et le bouton réagit à la rotation vers la droite.
+- **UX4** ajoute neuf raccourcis mémorisés avec les réglages, EASE et les deux filtres simultanés par page. [Aperçu de RANDOM, DISPLAY et MASTER](docs/noclip/ux4.png)
 - **UX3** ajoute le second SHIFT, le retour aux valeurs par défaut et les commandes LP et HP liées sur chaque page. [Aperçu des écrans](docs/noclip/ux3.png)
 - **UX2** unifie MASTER, anime les [listes](docs/noclip/lists.gif) avec une sélection arrondie et replace la pagination en bas à droite. [Aperçu des écrans](docs/noclip/ux2.png)
 - **UX1** harmonise les [pages de réglage](docs/noclip/ux1.png) et ajoute une aide temporaire sous le séquenceur.

@@ -96,6 +96,17 @@ static void turn(uint32_t kn, int32_t d, const char *where)
                 s0.p[0][i] = s1.p[0][i];
             }
     }
+    /* K4 moves a step and follows it. Count the cursor as part of the
+     * move only when the exact original chord arrived at that position. */
+    if (!s0.x[5] && !s0.x[10] && kn == EN_K4 && PAGES[s0.x[4]].scope == SC_STEP &&
+        s0.x[7] != s1.x[7] && s0.x[3] == s1.x[3]) {
+        unsigned track = s0.x[3], from = s0.x[7], to = s1.x[7];
+        int delta = (int)to - (int)from;
+        if ((delta == d || delta == 2*d) && step_on(&s0.step[track][from]) &&
+            !step_on(&s1.step[track][from]) &&
+            !memcmp(&s0.step[track][from], &s1.step[track][to], sizeof(step_t)))
+            s0.x[7] = to;
+    }
     c = changed(what, sizeof what) + patch;
     if (c > 1u || (kn == EN_SELECT && c && (s0.x[5] || s0.x[4] == s1.x[4]))) {
         bad++;
@@ -129,6 +140,52 @@ int main(int argc, char **argv)
     go_home(); ui.force = 1; frame();
     {
         ppm("noclip-home");
+        press(B_HOME); frames(48); release(B_HOME); frame();
+        check(ui.menu == 1 && str_eq(page_number,"1/6"), "hold HOME opens SCREEN");
+        uint32_t original_zoom = settings.zoom;
+        int octave = song.octave;
+        tap(B_OCTUP); tap(B_OCTDN);
+        check(ui.menu == 1 && !ui.menu_sel && song.octave == octave && settings.zoom == original_zoom,
+              "octave keys do not navigate or edit settings");
+        encs[enc_of(EN_K2)] = 1; frame();
+        check(settings.zoom && ui.hot_col == 1 && ui.hot_t, "settings follow the column knobs");
+        encs[enc_of(EN_K2)] = original_zoom ? 1 : -1; frame(); frames(62);
+        for (int section = 0; section < MS_COUNT; section++) {
+            if (section) { encs[enc_of(EN_SELECT)] = 1; frame(); }
+            char name[32], number[] = "1/6";
+            number[0] += section;
+            check(mi_sec(ui.menu_sel) == section && str_eq(page_number, number), MS_NAME[section]);
+            snprintf(name,sizeof name,"ux5-%d",section); ppm(name);
+        }
+        if (getenv("NOCLIP_GO_PREVIEW")) {
+            for (int n = 0; n < 96; n++) {
+                char path[32];
+                if (n == 65) encs[enc_of(EN_K2)] = 1;
+                if (n == 82) encs[enc_of(EN_K2)] = -1;
+                frame();
+                snprintf(path, sizeof path, "ux5-go-%02d", n);
+                ppm(path);
+            }
+        }
+        encs[enc_of(EN_K2)] = 1; frame();
+        check(ui.arm && ui.menu == 1 && screen[(Y_GRAPH+13)*240+65] == swap16(C_WHITE),
+              "CAL flashes on first turn and waits for confirmation");
+        encs[enc_of(EN_K2)] = -1; frame();
+        check(!ui.arm, "reverse cancels CAL");
+        encs[enc_of(EN_K3)] = 1; frame();
+        check(ui.menu == 2, "K3 opens ABOUT");
+        tap(B_OCTDN); check(ui.menu == 2, "OCT- leaves ABOUT alone");
+        encs[enc_of(EN_SELECT)] = -1; frame();
+        check(ui.menu == 1 && ui.menu_sel == MI_ABOUT, "SELECT returns from ABOUT");
+        /* Walk back, balancing SELECT's four net detents for the CC tests below. */
+        for (int j = 0; j < 4; j++) { encs[enc_of(EN_SELECT)] = -1; frame(); }
+        check(mi_sec(ui.menu_sel) == MS_LIGHTS, "SELECT walks settings backwards");
+        tap(B_HOME); frame();
+        check(!ui.menu && ui.home, "tap HOME closes system menu");
+        press(B_HOME); frames(48); release(B_HOME); frame();
+        ui.menu_sel = MI_ABOUT; ui.force = 1;
+        encs[enc_of(EN_K3)] = 1; frame(); tap(B_HOME); frame();
+        check(!ui.menu && ui.home, "tap HOME closes ABOUT");
         check(!counter_off, "rolling numbers default ON");
         open_family(FAM_GLO);
         for (i = 0; i < NPAGES && !str_eq(cur_page()->title, "DISPLAY"); i++)
@@ -137,11 +194,33 @@ int main(int argc, char **argv)
         check(str_eq(cur_page()->title, "DISPLAY"), "GLO DISPLAY reachable");
         encs[enc_of(EN_K1)] = -1; frame();
         check(counter_off && settings_later, "ROLL OFF requests settings save");
-        check(screen[(Y_GRAPH + 47)*240 + 5] == swap16(TE_COL[0]), "selector eases from ON toward OFF");
+        check(screen[(Y_GRAPH + 25)*240 + 5] == swap16(TE_COL[0]), "selector eases from ON toward OFF");
         frames(10);
-        check(screen[(Y_GRAPH + 31)*240 + 5] == swap16(TE_COL[0]) &&
-              screen[(Y_GRAPH + 29)*240 + 1] == swap16(C_BLACK), "rounded OFF selector settles");
+        check(screen[(Y_GRAPH + 9)*240 + 5] == swap16(TE_COL[0]) &&
+              screen[(Y_GRAPH + 7)*240 + 1] == swap16(C_BLACK), "rounded OFF selector settles");
         ppm("display-off");
+        encs[enc_of(EN_K2)] = -2; frame();
+        check(!ease_speed && ease_pixel(0,100) == 100, "EASE OFF snaps");
+        encs[enc_of(EN_K2)] = 1; frame();
+        check(ease_pixel(0,100) == 20, "EASE SLOW");
+        encs[enc_of(EN_K2)] = 2; frame();
+        check(ease_pixel(0,100) == 80, "EASE FAST");
+        fm1_in.shift = 1; encs[enc_of(EN_K2)] = -1; frame();
+        check(ease_speed == 2, "EASE reset to NORM");
+        fm1_in.reserved_notes = 8; frames(47);
+        check(shortcuts[0] == ui.page+1 && settings_later, "hold saves DISPLAY");
+        fm1_in.reserved_notes = 0; frame();
+        go_home(); frame();
+        fm1_in.reserved_notes = 8; frames(3);
+        fm1_in.shift = 0; fm1_in.reserved_notes = 0; frame();
+        check(!ui.home && str_eq(cur_page()->title, "DISPLAY"), "tap recalls DISPLAY after Shift release");
+        monitor_open = 1; fm1_in.shift = 2; fm1_in.reserved_notes = 8; frames(48);
+        check(monitor_open && shortcuts[0] == SCUT_MIX, "hold overwrites without recall");
+        fm1_in.reserved_notes = 0; frame();
+        monitor_open = 0; frame();
+        fm1_in.reserved_notes = 8; frame(); fm1_in.reserved_notes = 0; frame();
+        check(monitor_open, "shortcut recalls mixer");
+        monitor_open = 0; fm1_in.shift = 0; frame();
         uint8_t saved_rate = usb_rate, saved_send = midi_cc_out;
         int restored = 1;
         for (int off = 0; off <= 1; off++)
@@ -177,6 +256,26 @@ int main(int argc, char **argv)
         check(*macro == md->def && led_on(FM1_SHIFT_LEFT_ID), "left Shift resets HOME knob");
         fm1_in.shift = 0;
         *macro = original; frame();
+        for (i = 0; i < NPAGES; i++) if (str_eq(PAGES[i].title,"MOD SEQ")) {
+            ui.page = i; ui.home = 0; page_entered(); frame();
+            int16_t *value;
+            const param_desc_t *d = page_desc(cur_page(), 2, &value);
+            check(slider_ratio(d,d->min)==0 && slider_ratio(d,0)==500 && slider_ratio(d,d->max)==1000,
+                  "asymmetric bipolar range has exact endpoints and zero");
+            int old = TSEL->ms[0][0];
+            TSEL->ms[0][0] = -4; frames(18);
+            int px = Y_GAUGE * 240 + 124;
+            check(columns[2].gauge == 13 && screen[px+18] == swap16(TE_DIM[2]) &&
+                  screen[px+26] == swap16(TE_G4) && screen[px+31] == swap16(C_BLACK), "negative header fills left of zero");
+            ppm("ux6-negative");
+            TSEL->ms[0][0] = 4; frames(18);
+            check(columns[2].gauge > 26 && screen[px+18] == swap16(C_BLACK) &&
+                  screen[px+31] == swap16(TE_DIM[2]), "positive header fills right of zero");
+            TSEL->ms[0][0] = 0; frames(18);
+            check(columns[2].gauge == 26, "header settles at exact zero");
+            TSEL->ms[0][0] = old;
+        }
+        go_home(); frame();
         open_family(FAM_GLO);
         page_walk(-(int32_t)NPAGES); /* GLO remembers the DISPLAY page. */
         for (i = 0; i < NELEM(PAGES) && !str_eq(cur_page()->title, "MASTER"); i++)
@@ -186,13 +285,23 @@ int main(int argc, char **argv)
         song.g[G_FILT] = 0;
         encs[enc_of(EN_K2)] = 32; frame(); frames(12);
         check(song.g[G_FILT] == -32 && str_eq(ui.big_l[1], "LP") && str_eq(ui.big_l[2], "HP"), "MASTER K2 low pass");
+        encs[enc_of(EN_K3)] = -20; frame(); frames(12);
+        check(song.g[G_FILT] == -32 && extra_hp[FILTER_BUS] == 20, "MASTER combines LP and HP");
         ppm("noclip-master");
-        encs[enc_of(EN_K3)] = 20; frame();
-        check(song.g[G_FILT] == 20 && str_eq(ui.big_v[1], "0"), "MASTER K3 replaces LP with HP");
+        encs[enc_of(EN_K3)] = -20; frame(); frames(12);
+        check(song.g[G_FILT] == -23 && extra_hp[FILTER_BUS] == 40, "HP pushes LP down");
+        encs[enc_of(EN_K2)] = 10; frame(); frames(12);
+        check(song.g[G_FILT] == -33 && extra_hp[FILTER_BUS] == 30, "LP pushes HP up");
+        fm1_in.shift = 1; encs[enc_of(EN_K2)] = 1; frame();
+        check(song.g[G_FILT] == 30, "LP reset leaves HP active");
         fm1_in.shift = 1; encs[enc_of(EN_K3)] = 1; frame(); fm1_in.shift = 0; frames(12);
         check(song.g[G_FILT] == 0, "Shift resets master filter to bypass");
         check(screen[(Y_GRAPH + 20) * 240 + 30] == swap16(TE_G2) &&
-              screen[(Y_GRAPH + 116) * 240 + 90] == swap16(C_WHITE), "MASTER uses standard DUST and LP");
+              screen[(Y_GRAPH + 116) * 240 + 90] == swap16(TE_MID[1]), "MASTER uses standard DUST and LP");
+        go_home(); frame();
+        for (i = 0; i < NPAGES; i++) if (str_eq(PAGES[i].title,"RANDOM")) {
+            ui.page = i; ui.home = 0; page_entered(); frames(12); ppm("ux4-go");
+        }
         go_home(); frame();
         int clear = 1;
         for (i = 0; i < NPAGES; i++) {
@@ -213,15 +322,15 @@ int main(int argc, char **argv)
                     if (rows > 5) rows = 5;
                     int selected = 0;
                     for (int j = 0; j < rows; j++)
-                        selected += screen[(Y_GRAPH + (rows < 5 ? 29 : 7) + j*22 + 1)*240 + 60*k + 2] == swap16(TE_COL[k]);
+                        selected += screen[(Y_GRAPH + 7 + j*22 + 1)*240 + 60*k + 2] == swap16(TE_COL[k]);
                     aligned &= selected == 1;
                     continue;
                 }
                 int drawn = screen[110 * 240 + 30 + 60*k] != swap16(C_BLACK);
                 aligned &= drawn == active;
                 if (active) {
-                    int pos = Y_GRAPH + 116 - (108 * RATIO(d, *vp) + 500) / 1000;
-                    aligned &= screen[pos * 240 + 30 + 60*k] == swap16(C_WHITE);
+                    int pos = Y_GRAPH + 116 - (108 * slider_ratio(d, *vp) + 500) / 1000;
+                    aligned &= screen[pos * 240 + 30 + 60*k] == swap16(TE_MID[k]);
                     int icon = 0;
                     for (int y = Y_LABEL; y < Y_VALUE; y++)
                         for (int x = 4; x < 4 + ICON_CELL; x++)
@@ -255,11 +364,12 @@ int main(int argc, char **argv)
             if (str_eq(PAGES[i].title, "FILTER")) {
                 encs[enc_of(EN_K1)] = 17; frame();
                 check(TSEL->p[P_TFLT] == -17 && song.g[G_FILT] == 0, "FX LP independent of master");
-                encs[enc_of(EN_K2)] = 27; frame(); frames(12);
-                check(TSEL->p[P_TFLT] == 27 && str_eq(ui.big_v[0], "0"), "FX HP replaces LP");
+                encs[enc_of(EN_K2)] = -27; frame(); frames(12);
+                check(TSEL->p[P_TFLT] == -17 && extra_hp[FILTER_FX] == 27, "FX combines HP and LP");
                 ppm("ux3-filter");
                 fm1_in.shift = 1; encs[enc_of(EN_K2)] = -1; frame(); fm1_in.shift = 0;
-                check(!TSEL->p[P_TFLT], "Shift resets FX HP");
+                check(TSEL->p[P_TFLT] == -17 && !extra_hp[FILTER_FX], "Shift resets only FX HP");
+                fm1_in.shift = 1; encs[enc_of(EN_K1)] = 1; frame(); fm1_in.shift = 0;
                 int old = TSEL->p[P_FMODEL];
                 TSEL->p[P_FMODEL] = FM_SVF;
                 frames(12);
@@ -284,6 +394,11 @@ int main(int argc, char **argv)
                 encs[enc_of(EN_K2)] = -1; frame(); frames(5);
                 check(ui.hot_t && str_eq(control_name(ui.hot_col), "ROOM SIZE"), "reverb knob caption");
                 ppm("ux3-focus");
+                frames(12);
+                int y = Y_GRAPH + 116 - (108 * RATIO(&GP[G_RSIZE], song.g[G_RSIZE]) + 500) / 1000;
+                check(screen[y*240+90] == swap16(C_WHITE), "active slider is white");
+                frames(60);
+                check(screen[y*240+90] == swap16(TE_MID[1]), "idle slider returns to column shade without moving");
                 fm1_in.shift = 2; encs[enc_of(EN_K2)] = -2; frame(); fm1_in.shift = 0;
                 check(song.g[G_RSIZE] == GP[G_RSIZE].def, "Shift resets reverb size to its declared default");
                 frames(60);
@@ -314,11 +429,11 @@ int main(int argc, char **argv)
                 TSEL->p[P_DIST] = 0;
                 for (int n = 0; n < 12; n++) frame();
                 TSEL->p[P_DIST] = 127; frame();
-                check(screen[(Y_GRAPH + 72) * 240 + 30] == swap16(C_WHITE), "FX eases toward full scale");
+                check(screen[(Y_GRAPH + 72) * 240 + 30] == swap16(TE_MID[0]), "FX eases toward full scale");
                 frame();
-                check(screen[(Y_GRAPH + 46) * 240 + 30] == swap16(C_WHITE), "FX slows near target");
+                check(screen[(Y_GRAPH + 46) * 240 + 30] == swap16(TE_MID[0]), "FX slows near target");
                 for (int n = 0; n < 10; n++) frame();
-                check(screen[(Y_GRAPH + 8) * 240 + 30] == swap16(C_WHITE), "FX reaches exact target");
+                check(screen[(Y_GRAPH + 8) * 240 + 30] == swap16(TE_MID[0]), "FX reaches exact target");
                 TSEL->p[P_DIST] = old;
             }
         }

@@ -337,6 +337,33 @@ UI_SMALL static int on_notes_page(void)
 {
     return !ui.home && song.seq_mode && cur_page()->scope == SC_STEP && !is_drum(TSEL);
 }
+/* K4 and the MOVE row share the same collision, tie and chord rules. */
+UI_SMALL static void note_move(uint32_t slot, int32_t steps)
+{
+    track_t *t = TSEL;
+    uint8_t selected = ui.note_k;
+    if (!step_on(&t->step[ui.cursor])) {
+        ui_message("NO NOTE");
+        return;
+    }
+    int moved = 0;
+    while (steps) {
+        int32_t to = note_destination(t, ui.cursor, steps, 0);
+        if (to < 0) {
+            ui_message("NO ROOM");
+            break;
+        }
+        if (!moved) note_mark();
+        note_shift(t, ui.cursor, (uint32_t)to, 0);
+        cursor_set(to);
+        ui.note_k = selected;
+        moved = 1;
+        steps += steps > 0 ? -1 : 1;
+    }
+    if (moved) sync_reload = 1;
+    panel_cc(slot, ui.cursor, 0, NSTEP - 1);
+}
+
 /* the note's sheet (OCT+ held): KNOB 1 the row, KNOB 2 its value (MOVE: a step a detent); OCT+ acts (SLIDE on / off,
  * COPY: just after it, then MOVE moves the copy; DELETE), OCT- closes */
 UI_SMALL static void note_sheet_knob(uint32_t slot, int32_t steps)
@@ -351,6 +378,10 @@ UI_SMALL static void note_sheet_knob(uint32_t slot, int32_t steps)
     }
     if (slot != 1u)
         return;
+    if (row == 3) {
+        note_move(slot, steps);
+        return;
+    }
     note_mark();
     switch (row) {
     case 0:
@@ -362,28 +393,12 @@ UI_SMALL static void note_sheet_knob(uint32_t slot, int32_t steps)
     case 2:
         step_fill_set(t, ui.cursor, (uint32_t)clamp((int32_t)step_fill(t, ui.cursor) % 3 + (steps > 0 ? 1 : -1), 0, 2));
         break;
-    case 3: {
-        int32_t n = steps;
-        while (n) {
-            int32_t to = note_shift(t, ui.cursor, n, 0), k = ui.note_k;
-            if (to < 0) {
-                ui_message(step_on(st) ? "NO ROOM" : "NO NOTE");
-                break;
-            }
-            cursor_set(to);
-            ui.note_k = (uint8_t)k;
-            st = &t->step[ui.cursor];
-            n += n > 0 ? -1 : 1;
-        }
-        break;
-    }
     default:
         break;
     }
     if (row == 0) panel_cc(slot, !!(st->flags & SF_SLIDE), 0, 1);
     if (row == 1) panel_cc(slot, t->micro[ui.cursor], MICRO_MIN, MICRO_MAX);
     if (row == 2) panel_cc(slot, step_fill(t, ui.cursor), 0, 2);
-    if (row == 3) panel_cc(slot, ui.cursor, 0, NSTEP - 1);
     sync_reload = 1;
 }
 UI_SMALL static void note_sheet_do(void)                        /* OCT+ tapped in the sheet */
@@ -394,11 +409,12 @@ UI_SMALL static void note_sheet_do(void)                        /* OCT+ tapped i
     if (row == 0u) {
         t->step[ui.cursor].flags ^= SF_SLIDE;
     } else if (row == 4u) {
-        int32_t to = note_shift(t, ui.cursor, 1, 1), k = ui.note_k;
+        int32_t to = note_destination(t, ui.cursor, 1, 1), k = ui.note_k;
         if (to < 0) {
             ui_message(step_on(&t->step[ui.cursor]) ? "NO ROOM" : "NO NOTE");
             return;
         }
+        note_shift(t, ui.cursor, (uint32_t)to, 1);
         cursor_set(to);
         ui.note_k = (uint8_t)k;
         ui.sheet = 4;                                     /* (MOVE: KNOB 2 moves the copy) */
@@ -411,7 +427,7 @@ UI_SMALL static void note_sheet_do(void)                        /* OCT+ tapped i
     }
     sync_reload = 1;
 }
-/* the NOTES page's knobs (SEQ > NOTES): KNOB 1 NOTE, KNOB 2 PITCH, KNOB 3 LEN, KNOB 4 FORCE */
+/* the NOTES page's knobs (SEQ > NOTES): KNOB 1 NOTE, KNOB 2 PITCH, KNOB 3 LEN, KNOB 4 MOVE (SLOOP: FORCE) */
 UI_SMALL static void step_edit(uint32_t slot, int32_t steps)
 {
     track_t *t = TSEL;
@@ -456,18 +472,26 @@ UI_SMALL static void step_edit(uint32_t slot, int32_t steps)
                            : span_why == 2u ? "MONO: SET VOICE POLY" : span_why == 1u ? "STEP FULL: 4 NOTES" : "NOTE AHEAD");
         }
         break;
+#if CLIPPER_SYNTH
+    case 3:
+        note_move(slot, steps);
+        return;
+#else
     default:                                              /* FORCE: GHOST SOFT NORM HARD, ACC (the step's accent) */
         if (step_on(st)) {
             note_mark();
             note_force_set(st, k, (uint32_t)clamp((int32_t)note_force(st, k) + (steps > 0 ? 1 : -1), 0, 4));
         }
         break;
+#endif
     }
     if (!slot) panel_cc(slot, ui.cursor, 0, NSTEP - 1);
     else if (step_on(st)) {
         if (slot == 1) panel_cc(slot, st->note[ui.note_k], 0, 127);
         if (slot == 2) panel_cc(slot, note_span(t, ui.cursor), 1, NSTEP);
+#if !CLIPPER_SYNTH
         if (slot == 3) panel_cc(slot, note_force(st, ui.note_k), 0, 4);
+#endif
     }
 }
 
@@ -573,13 +597,21 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     if (!d || !vp || d->max == d->min)
         return;
 #if CLIPPER_SYNTH
+    if (d->names == N_GO && steps > 0 && !fm1_in.shift)
+        go_feedback(slot);
     int side = filter_side(pg, slot);
     if (side) {
         int16_t old = *vp, current;
         const param_desc_t *half = filter_display(side, old, &current);
         int16_t next = knob_value(slot, half, current, steps);
         if (next != current) {
-            *vp = (int16_t)(side * next);
+            unsigned bus = pg->scope == SC_GLOBAL ? FILTER_BUS : FILTER_FX;
+            int lp = side < 0 ? next : clamp(-old, 0, next);
+            int hp = side > 0 ? FILTER_MAX - next : clamp(filter_hp(bus, old), 0, FILTER_MAX - next);
+            fm1_irq_off();
+            extra_hp[bus] = lp ? hp : 0;
+            *vp = lp ? -lp : hp;
+            fm1_irq_on();
             if (midi_cc_out == SEND_KNOB)
                 panel_cc(slot, next, 0, half->max);
             else
@@ -1089,6 +1121,84 @@ UI_SMALL static void holds_input(uint32_t pressed, uint32_t now_ms)
     (void)sb, (void)save_down, (void)save_on, (void)save_t0;   /* (SAVE is a layer now: ui_layers.c) */
 }
 
+#if CLIPPER_SYNTH
+/* Values 1..NPAGES refer to panel pages. Keep special destinations separate. */
+enum { SCUT_MENU = 128, SCUT_ABOUT = 253, SCUT_MIX, SCUT_HOME };
+_Static_assert(NPAGES < SCUT_MENU && SCUT_MENU + MI_COUNT <= SCUT_ABOUT, "shortcut ids");
+static uint8_t shortcut_target(void)
+{
+    if (ui.menu) return ui.menu == 2 ? SCUT_ABOUT : SCUT_MENU + ui.menu_sel;
+    return monitor_open ? SCUT_MIX : ui.home ? SCUT_HOME : ui.page + 1;
+}
+
+UI_SMALL static void shortcut_open(uint32_t dest)
+{
+    int page = dest && dest <= NPAGES;
+    int menu = dest >= SCUT_MENU && dest < SCUT_MENU + MI_COUNT;
+    if (page && page_hidden(dest - 1)) {
+        ui_message("PAGE UNAVAILABLE");
+        return;
+    }
+    if (!page && !menu && dest < SCUT_ABOUT) {
+        ui_message("EMPTY SHORTCUT");
+        return;
+    }
+    layer_unlock();
+    if (ui.menu) menu_close();
+    ui.arm = ui.arm_t = 0;
+    monitor_open = dest == SCUT_MIX;
+    vis_on = ui.confirm = ui.hot_t = ui.msg_t = 0;
+    if (menu || dest == SCUT_ABOUT) {
+        ui.menu = menu ? 1 : 2;
+        ui.menu_sel = menu ? dest - SCUT_MENU : MI_ABOUT;
+        song.seq_mode = 0;
+    } else if (dest == SCUT_HOME) {
+        go_home();
+    } else if (page) {
+        ui.home = 0;
+        ui.page = dest - 1;
+        ui.fam_last[cur_page()->fam] = ui.page;
+        page_entered();
+    }
+    enc_drop();
+    ui.force = 1;
+}
+
+/* The scanner reserves the key through release even if Shift comes up first.
+ * Delay recall until release so overwriting a binding never opens its old page. */
+UI_SMALL static int shortcut_input(void)
+{
+    static const uint8_t notes[] = {3,5,8,10,13,15,17,20,22};
+    static uint32_t start;
+    static uint8_t active, saved, target;
+    uint32_t down = fm1_in.reserved_notes;
+    if (!active && down) {
+        for (unsigned i = 0; i < NELEM(notes); i++)
+            if (down & (1u << notes[i])) {
+                active = i + 1;
+                start = fm1_ms;
+                target = shortcut_target();
+                saved = 0;
+                break;
+            }
+    }
+    if (!active) return 0;
+    ui_input_ms = fm1_ms;
+    unsigned slot = active - 1;
+    if (!(down & (1u << notes[slot]))) {
+        active = 0;
+        if (!saved) shortcut_open(shortcuts[slot]);
+        return 1;
+    }
+    if (!saved && fm1_in.shift && fm1_ms - start >= 700u) {
+        shortcuts[slot] = target;
+        saved = settings_later = ui.force = 1;
+        ui_message("SHORTCUT SAVED");
+    }
+    return 0;
+}
+#endif
+
 UI_SMALL static void ui_input(void)
 {
     uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
@@ -1104,11 +1214,21 @@ UI_SMALL static void ui_input(void)
     if (pressed || notes)
         ui_input_ms = fm1_ms;
     fm6_poll();                                         /* FM6: PTCH turned -> its patch */
+#if CLIPPER_SYNTH
+    if (ui.menu && home == BT_TAP) {
+        menu_close();
+        enc_drop();
+        return;
+    }
+#endif
     if (home == BT_HOLD) {                              /* HOME held: open the menu, or leave it */
         if (ui.menu) {
             menu_close();
         } else {
             layer_unlock();
+#if CLIPPER_SYNTH
+            monitor_open = vis_on = ui.hot_t = ui.msg_t = ui.arm = ui.arm_t = 0;
+#endif
             ui.menu = 1;
             ui.menu_sel = 0;
             ui.confirm = 0;
@@ -1118,7 +1238,10 @@ UI_SMALL static void ui_input(void)
     }
     kb_grid = (uint8_t)grid_keys_on();                  /* (seq.c: the keys are the grid's steps) */
     midi_entry();                                       /* (1.0: the NOTES page's MIDI notes: read every frame) */
-    if (ui.menu) {                                      /* HOME / REC taps do nothing here */
+#if CLIPPER_SYNTH
+    if (shortcut_input()) return;
+#endif
+    if (ui.menu) {
         punch.hold = 0;
         if (!ui.home_t0)
             menu_input(pressed);
@@ -1393,7 +1516,7 @@ UI_SMALL static void panel_setup(void)
     lcd_fill(0, 0, 240, 240, C_BLACK);
     draw_text_box(0, 10, 240, &FONT_S, "HARDWARE CALIBRATION", C_WHITE, 1);
     draw_text_box(0, 30, 240, &FONT_S, "TEACH EACH BUTTON AND KNOB", C_GRAY, 1);
-    while (fm1_in.buttons) {                             /* wait for OCT-/OCT+ release */
+    while (fm1_in.buttons) {                             /* wait for button release */
         fm1_wdt_feed();
         if (fm1_ms - t0 > SETUP_IDLE_MS)
             goto timeout;

@@ -14,11 +14,11 @@ static int filter_side(const page_t *pg, uint32_t k)
 
 static const param_desc_t *filter_display(int side, int raw, int16_t *value)
 {
-    static const param_desc_t lp = {"LP", F_PCT, 0, 64, 0, 0, 0};
-    static const param_desc_t hp = {"HP", F_PCT, 0, 63, 0, 0, 0};
-    const param_desc_t *d = side < 0 ? &lp : &hp;
-    *value = (int16_t)clamp(side * raw, 0, d->max);
-    return d;
+    static const param_desc_t lp = {"LP", F_PCT, 0, FILTER_MAX, 0, 0, 0};
+    static const param_desc_t hp = {"HP", F_PCT, 0, FILTER_MAX, FILTER_MAX, 0, 0};
+    int bus = cur_page()->scope == SC_GLOBAL ? FILTER_BUS : FILTER_FX;
+    *value = side < 0 ? clamp(-raw, 0, FILTER_MAX) : FILTER_MAX - filter_hp(bus, raw);
+    return side < 0 ? &lp : &hp;
 }
 
 static const param_desc_t *control_desc(uint32_t k, int16_t **vp, int16_t *display)
@@ -66,6 +66,23 @@ static void choice_highlight(int y, uint16_t color)
     cv_rect(4, y, 52, 20, color);
 }
 
+/* A brief press and release on a clockwise detent. The idle chevrons
+ * advance in a short wave, then rest. Only repaint on animation steps. */
+static uint32_t go_press[4];
+static void go_feedback(uint32_t k)
+{
+    go_press[k] = ui.frame + 1;
+}
+
+static int go_phase(uint32_t k)
+{
+    uint32_t elapsed = ui.frame - go_press[k];
+    if (go_press[k] && elapsed < 10)
+        return elapsed < 4 ? 6 : elapsed < 7 ? 5 : 4;
+    unsigned tick = (ui.frame / 4u) % 24u;
+    return tick < 3 ? tick + 1 : 0;
+}
+
 /* Scroll and move the highlight independently. Neither feeds back into the
  * encoder value. Skip animation when entering a page or changing lists. */
 UI_SMALL static void draw_choices(uint32_t k, const param_desc_t *d, int v, int count)
@@ -73,12 +90,13 @@ UI_SMALL static void draw_choices(uint32_t k, const param_desc_t *d, int v, int 
     static struct {
         const param_desc_t *desc;
         uint32_t page, frame;
-        int offset, marker, count;
+        int offset, marker, count, phase;
     } state[4];
+    int phase = d->names == N_GO ? go_phase(k) : 0;
     int selected = choice_index(d, v, count);
     int rows = count < 5 ? count : 5;
     int first = clamp(selected - 2, 0, count - rows);
-    int top = (H_GRAPH - 22 * 5) / 2 + (rows < 5 ? 22 : 0);
+    int top = (H_GRAPH - 22 * 5) / 2;
     int offset = first * 22, marker = top + (selected - first) * 22;
     int continuous = state[k].desc == d && state[k].page == ui.page &&
                      state[k].count == count && ui.frame - state[k].frame == 1u;
@@ -86,9 +104,10 @@ UI_SMALL static void draw_choices(uint32_t k, const param_desc_t *d, int v, int 
     if (continuous) {
         offset = ease_pixel(state[k].offset, offset);
         marker = ease_pixel(state[k].marker, marker);
-        if (!ui.force && offset == state[k].offset && marker == state[k].marker)
+        if (!ui.force && phase == state[k].phase && offset == state[k].offset && marker == state[k].marker)
             return;
     }
+    state[k].phase = phase;
     state[k].desc = d;
     state[k].count = count;
     state[k].page = ui.page;
@@ -96,8 +115,17 @@ UI_SMALL static void draw_choices(uint32_t k, const param_desc_t *d, int v, int 
     state[k].marker = marker;
     cv_begin(60, H_GRAPH, C_BLACK);
     if (d->names == N_GO) {
-        cv_rect(6, 48, 48, 28, TE_G2);
-        cv_text(18, 54, &FONT_S, "GO>", TE_COL[k]);
+        static const int8_t travel[] = {0, 2, 4, 2, 2, 5, 6};
+        int y = top + (phase == 6 ? 2 : phase == 5);
+        int x = 33 + travel[phase];
+        uint16_t ink = phase == 6 ? TE_COL[k] : C_BLACK;
+        choice_highlight(y, phase == 6 ? C_WHITE : TE_COL[k]);
+        cv_text(10 + (phase >= 5 ? 2 : 0), y + 2, &FONT_S, "GO", ink);
+        for (int j = -4; j <= 4; j++) {
+            int dx = 4 - (j < 0 ? -j : j);
+            cv_rect(x + dx, y + 10 + j, 3, 1, ink);
+            cv_rect(x + 6 + dx, y + 10 + j, 3, 1, ink);
+        }
     } else {
         const char *const *names = is_toggle(d) ? N_ONOFF : d->names;
         choice_highlight(marker, TE_COL[k]);
@@ -128,6 +156,7 @@ UI_SMALL static void draw_choices(uint32_t k, const param_desc_t *d, int v, int 
 /* Longer captions for the short labels on the panel. */
 static const char *control_name(uint32_t k)
 {
+    if (ui.menu) return menu_caption(k);
     if (monitor_open) return k ? "USB VOLUME" : "SYNTH VOLUME";
     const char *label = ui.big_l[k];
     const page_t *pg = cur_page();
@@ -164,7 +193,7 @@ static const char *control_name(uint32_t k)
             static const char *const names[] = {"PROGRAM CHANGE","CONTROLLER OUTPUT","BREATH CONTROL",""};
             return names[k];
         }
-        if (str_eq(pg->title, "DISPLAY")) return "ROLLING NUMBERS";
+        if (str_eq(pg->title, "DISPLAY")) return k ? "SLIDER / LIST EASING" : "ROLLING NUMBERS";
         if (str_eq(pg->title, "MOD")) {
             static const char *const names[] = {"VELOCITY TO FILTER","MOD WHEEL DESTINATION","AFTERTOUCH DESTINATION",""};
             return names[k];

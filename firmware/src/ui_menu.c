@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+/* NOCLIP: hold HOME to open, turn SELECT for pages and K1..4 for
+ * settings, tap HOME to close. The original SLOOP controls remain below. */
 /* SLOOP menu (HOME held), in sections as the pages are (2.4): SCREEN (COLOR, ZOOM), LIGHTS (LIGHTS, KEYS, NOTES),
  * AUDIO (LOWCUT, USB AUDIO, USB SERIAL), SYSTEM (HARDWARE CALIBRATION, ABOUT). SELECT goes to the section
  * before / after (stopping at the ends), KNOB 1..3 set the section's settings in order (the knob's colour marks
@@ -36,12 +38,16 @@ UI_SMALL static int mi_cpu1_have(void)                      /* the second core i
     return 0;
 #endif
 }
+#if !CLIPPER_SYNTH
 static const char *const USB_RATE_NAME[3] = {"AUTO", "44.1 KHZ", "48 KHZ"};
+#endif
 static const char *const LIGHTS_NAME[LIGHTS_N] = {"OFF", "LOW", "MID", "HIGH"};   /* every button lit, the labels readable */
+#if !CLIPPER_SYNTH
 static const char *const KEYS_NAME[KEYS_N] = {"OFF", "C KEYS", "WHITE KEYS", "ALL KEYS"};      /* keys lit too, at the LIGHTS level */
 #define MI_Y0 26                                   /* the first row, under the section tabs */
 #define MI_DY 50                                   /* a row: the label, the value in large type */
 
+#endif
 UI_SMALL static uint32_t mi_sec(uint32_t i)                 /* the section of item i */
 {
     uint32_t k = 0;
@@ -51,6 +57,92 @@ UI_SMALL static uint32_t mi_sec(uint32_t i)                 /* the section of it
 }
 UI_SMALL static uint32_t mi_row(uint32_t i) { return i - MS_FIRST[mi_sec(i)]; }   /* its row: KNOB 1 + row sets it */
 
+#if CLIPPER_SYNTH
+static const char *const MENU_COLORS[] = {"GREEN", "AMBER", "CYAN", "RED", "MONO"};
+static const char *const MENU_KEYS[] = {"OFF", "C KEYS", "WHITE", "ALL"};
+static const char *const MENU_USB[] = {"MASTER", "FULL"};
+static const char *const MENU_RATE[] = {"AUTO", "44.1K", "48K"};
+static const param_desc_t MENU_ITEMS[MI_COUNT] = {
+    [MI_COLOR]  = PE("COLOR", MENU_COLORS, 4),
+    [MI_ZOOM]   = PE("ZOOM", N_ONOFF, 0),
+    [MI_ACCEL]  = PE("ACCEL", N_ONOFF, 1),
+    [MI_LIGHTS] = PE("LEVEL", LIGHTS_NAME, 0),
+    [MI_KEYS]   = PE("KEYS", MENU_KEYS, 0),
+    [MI_NOTES]  = PE("NOTE", N_ONOFF, 0),
+    [MI_LOWCUT] = PE("LOCUT", N_ONOFF, 0),
+    [MI_USB]    = PE("USB", MENU_USB, 0),
+    [MI_SERIAL] = PE("SER", N_ONOFF, 0),
+    [MI_RATE]   = PE("RATE", MENU_RATE, 0),
+    [MI_ADV]    = PE("STEP", N_ONOFF, 1),
+    [MI_CLKOUT] = PE("CLK", N_ONOFF, 0),
+    [MI_MPE]    = PE("MPE", MPE_NAME, 0),
+    [MI_CPU1]   = PE("CPU", N_ONOFF, 1),
+    [MI_PANEL]  = PE("CAL", N_GO, 0),
+    [MI_ABOUT]  = PE("ABOUT", N_GO, 0)
+};
+
+static void menu_title(char *title, char *number)
+{
+    uint32_t sec = ui.menu == 2 ? MS_SYSTEM : mi_sec(ui.menu_sel);
+    str_cpy(title, ui.menu == 2 ? "ABOUT" : MS_NAME[sec], 20);
+    fmt_int(number, sec + 1);
+    str_cpy(number + str_len(number), "/", 2);
+    fmt_int(number + str_len(number), MS_COUNT);
+}
+
+static const char *menu_caption(uint32_t k)
+{
+    uint32_t sec = mi_sec(ui.menu_sel), i = MS_FIRST[sec] + k;
+    return i < MS_FIRST[sec + 1] ? MI_NAME[i] : "";
+}
+
+static int menu_value(uint32_t i)
+{
+    switch (i) {
+    case MI_COLOR: return settings.palette;
+    case MI_ZOOM: return settings.zoom;
+    case MI_ACCEL: return !knob_accel_off;
+    case MI_LIGHTS: return lights_lvl;
+    case MI_KEYS: return lights_keys;
+    case MI_NOTES: return lights_notes;
+    case MI_LOWCUT: return settings.lowcut;
+    case MI_USB: return usb_full;
+    case MI_SERIAL: return usb_serial;
+    case MI_RATE: return usb_rate;
+    case MI_ADV: return !step_adv_off;
+    case MI_CLKOUT: return clk_out;
+    case MI_MPE: return mpe_mode;
+    case MI_CPU1: return !cpu1_off;
+    default: return 0;
+    }
+}
+
+UI_SMALL static void draw_settings(void)
+{
+    uint32_t sec = mi_sec(ui.menu_sel);
+    if (ui.force) draw_frame();
+    draw_head();
+    for (uint32_t k = 0; k < 4; k++) {
+        uint32_t i = MS_FIRST[sec] + k;
+        if (i >= MS_FIRST[sec + 1]) {
+            draw_column(k, "", "", "", C_HI, -1, ICON_AUTO);
+            if (ui.force) lcd_fill(k * 60, Y_GRAPH, 60, H_GRAPH, C_BLACK);
+            continue;
+        }
+        const param_desc_t *d = &MENU_ITEMS[i];
+        int value = menu_value(i), count = choice_count(d);
+        char pos[8] = "";
+        if (d->names != N_GO) {
+            fmt_int(pos, value + 1);
+            str_cpy(pos + str_len(pos), "/", 2);
+            fmt_int(pos + str_len(pos), count);
+        }
+        draw_column(k, d->label, pos, "", VAL(k), -1, ICON_AUTO);
+        draw_choices(k, d, value, count);
+    }
+    draw_foot();
+}
+#else
 /* item i's value as shown, and its colour */
 UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
 {
@@ -71,27 +163,32 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
     case MI_CPU1: return cpu1_off ? "OFF" : "ON";          /* (0.7) the second core renders half the voices */
     case MI_CLKOUT: return clk_out ? "ON" : "OFF";         /* (0.7) the MIDI clock out on USB while SYNC is INT */
     case MI_ADV: return step_adv_off ? "OFF" : "ON";       /* (1.0) the NOTES page's cursor moves on when the keys are let go */
-#if CLIPPER_SYNTH
-    case MI_MPE: return MPE_NAME[mpe_mode % MPE_MODES];
-#endif
     default:
         *c = C_DIM;
         return "";                                    /* (an action: OCT+ opens it) */
     }
 }
 
+#endif
+
 UI_SMALL static void draw_menu(void)
 {
+#if CLIPPER_SYNTH
+    if (ui.menu == 1) {
+        draw_settings();
+        return;
+    }
+    draw_head();
+    if (!ui.force) return;
+    lcd_fill(0, H_HEAD + 1 + 219, 240, 240 - (H_HEAD + 1 + 219), C_BLACK);
+    uint32_t pass;
+#else
     uint32_t i, pass, sec = mi_sec(ui.menu_sel % MI_COUNT);
     uint32_t sig = ui.menu * 7u + ui.menu_sel * 131u + settings.palette * 1009u + settings.lowcut * 7919u +
                    settings.zoom * 104729u + lights_lvl * 1299709u + lights_keys * 15485863u +
                    lights_notes * 32452843u + usb_full * 49979687u + usb_serial * 86028121u +
                    knob_accel_off * 179424673u + usb_rate * 373587883u + cpu1_off * 674506111u + clk_out * 982451653u +
-                   step_adv_off * 236887691u
-#if CLIPPER_SYNTH
-                   + mpe_mode * 2654435761u
-#endif
-        ;
+                   step_adv_off * 236887691u;
     if (!ui.force && sig == ui.menu_sig)
         return;
     ui.menu_sig = sig;
@@ -109,6 +206,7 @@ UI_SMALL static void draw_menu(void)
         cv_text(236 - text_w(&FONT_S, t), 1, &FONT_S, t, C_GRAY);
     }
     cv_blit(0, Y_HEAD);
+#endif
     lcd_fill(0, H_HEAD, 240, 1, C_LINE);
     for (pass = 0; pass < 2u; pass++) {             /* the canvas holds 124 rows: draw in two bands */
         cv_begin(240, pass ? 95u : 124u, C_BLACK);
@@ -138,7 +236,9 @@ UI_SMALL static void draw_menu(void)
 #endif
             cv_text(4, 185, &FONT_S, "PHASE: CRISPYZEBRA (GPL)", C_DIM);
             cv_text(4, 198, &FONT_S, "VOICE: REF. KLATTSCH (MIT)", C_DIM);
-        } else {
+        }
+#if !CLIPPER_SYNTH
+        else {
             int32_t x = 2;
             for (i = 0; i < MS_COUNT; i++) {        /* the sections as tabs: this one lit (1.0: six, 4 apart: the
                                                      * last ends at 240) */
@@ -182,6 +282,7 @@ UI_SMALL static void draw_menu(void)
                 cv_text(4, MI_Y0 + 3 * MI_DY + 22, &FONT_S, "OCT+ OK   OCT- CLOSE", C_DIM);   /* (rows .. 218) */
             }
         }
+#endif
         cv_oy = 0;
         cv_blit(0, H_HEAD + 1 + pass * 124u);
     }
@@ -200,6 +301,9 @@ UI_SMALL static void menu_close(void)
         settings_later = 1;                            /* (a flash write stops the audio: once stopped) */
     else
         settings_save();                               /* palette / panel table, if changed */
+#if CLIPPER_SYNTH
+    ui.arm = ui.arm_t = ui.hot_t = ui.msg_t = 0;
+#endif
     ui.menu = 0;
     ui.force = 1;
     go_home();
@@ -210,9 +314,15 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
 {
     uint32_t k = mi_row(i);
     (void)k;
+#if CLIPPER_SYNTH
+    int reset = fm1_in.shift && s;
+    if (reset) s = MENU_ITEMS[i].def ? 1 : -1;
+#else
+    int reset = 0;
+#endif
     switch (i) {
     case MI_COLOR:                                     /* both ways round; OCT+ the next */
-        settings.palette = (settings.palette + (s < 0 ? NPALETTES - 1u : 1u)) % NPALETTES;
+        settings.palette = reset ? 4u : (settings.palette + (s < 0 ? NPALETTES - 1u : 1u)) % NPALETTES;
         palette_set(settings.palette);
         panel_cc(k, settings.palette, 0, NPALETTES - 1);
         break;
@@ -237,7 +347,8 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
         panel_cc(k, !knob_accel_off, 0, 1);
         break;
     case MI_RATE:                                      /* (0.7) AUTO, 44.1, 48 (stops at the ends); OCT+ steps round */
-        if (s > 0 && usb_rate < 2u)
+        if (reset) usb_rate = 0;
+        else if (s > 0 && usb_rate < 2u)
             usb_rate++;
         else if (s < 0 && usb_rate > 0u)
             usb_rate--;
@@ -262,7 +373,8 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
         break;
 #if CLIPPER_SYNTH
     case MI_MPE:                                       /* OFF, then the bend range; OCT+ steps round */
-        if (s > 0 && mpe_mode + 1u < MPE_MODES)
+        if (reset) mpe_mode = 0;
+        else if (s > 0 && mpe_mode + 1u < MPE_MODES)
             mpe_mode++;
         else if (s < 0 && mpe_mode > 0u)
             mpe_mode--;
@@ -280,7 +392,8 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
     case MI_KEYS: {                                    /* brighter / dimmer (stops at the ends); OCT+ steps round */
         uint8_t *v = i == MI_LIGHTS ? &lights_lvl : &lights_keys;
         uint32_t n = i == MI_LIGHTS ? LIGHTS_N : KEYS_N;
-        if (s > 0 && *v + 1u < n)
+        if (reset) *v = 0;
+        else if (s > 0 && *v + 1u < n)
             (*v)++;
         else if (s < 0 && *v > 0u)
             (*v)--;
@@ -308,6 +421,63 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
     }
 }
 
+#if CLIPPER_SYNTH
+UI_SMALL static void menu_input(uint32_t pressed)
+{
+    (void)pressed;
+    int32_t s = panel_enc(EN_SELECT);
+    uint32_t sec = mi_sec(ui.menu_sel);
+    if (ui.menu == 2 || s) {
+        if (s) {
+            if (ui.menu == 2) {
+                ui.menu = 1;
+                ui.menu_sel = MI_ABOUT;
+            } else {
+                sec = clamp((int)sec + (s > 0 ? 1 : -1), 0, MS_COUNT - 1);
+                ui.menu_sel = MS_FIRST[sec];
+            }
+            ui.arm = ui.arm_t = ui.hot_t = ui.msg_t = 0;
+            ui.force = 1;
+        }
+        enc_drop();
+        return;
+    }
+    for (uint32_t k = 0; k < MS_FIRST[sec + 1] - MS_FIRST[sec]; k++) {
+        uint32_t i = MS_FIRST[sec] + k;
+        s = panel_enc(EN_K1 + k);
+        if (!s) continue;
+        ui.menu_sel = i;
+        ui.hot_col = k;
+        ui.hot_t = 60;
+        const param_desc_t *d = &MENU_ITEMS[i];
+        if (d->names == N_GO) {
+            if (s < 0 || fm1_in.shift) {
+                ui.arm = ui.arm_t = ui.msg_t = 0;
+                continue;
+            }
+            go_feedback(k);
+            if (i == MI_PANEL && ui.arm != 0xff) {
+                ui.arm = 0xff;
+                ui.arm_t = 90;
+                ui_message("AGAIN: CALIBRATE");
+                continue;
+            }
+            ui.arm = ui.arm_t = ui.msg_t = ui.hot_t = 0;
+            mi_set(i, 0);
+            break;
+        }
+        ui.arm = ui.arm_t = ui.msg_t = 0;
+        mi_set(i, s);
+        if (i == MI_COLOR) ui.force = 1;
+        if ((i == MI_RATE && usb_rate != usb_rate_now()) ||
+            (i == MI_SERIAL && usb_serial != usb_cdc_now()))
+            ui_message("RESTART REQUIRED");
+        if (i == MI_CPU1 && !cpu1_off && !mi_cpu1_have())
+            ui_message("CORE NOT RUNNING");
+    }
+    enc_drop();
+}
+#else
 /* menu: SELECT the section, KNOB 1..3 its settings, PRESETS the cursor, OCT+ ok, OCT- close (ABOUT -> the section) */
 UI_SMALL static void menu_input(uint32_t pressed)
 {
@@ -345,3 +515,4 @@ UI_SMALL static void menu_input(uint32_t pressed)
         mi_set(ui.menu_sel % MI_COUNT, 0);
     enc_drop();                                        /* swallow the rest while the menu is up */
 }
+#endif

@@ -6,6 +6,10 @@
 #define UI_SMALL                                   /* (gfx.c: minsize on the device; a test alone: nothing) */
 #endif
 static void draw_menu(void);
+#if CLIPPER_SYNTH
+static void menu_title(char *title, char *number);
+static const char *menu_caption(uint32_t k);
+#endif
 static uint32_t str_hash(uint32_t h, const char *s);
 
 /* --------------------------------------------------------- drawing --- */
@@ -44,7 +48,12 @@ UI_SMALL static int32_t batt_shown(void)
 static int32_t ease_pixel(int32_t from, int32_t to)
 {
     int32_t delta = to - from;
-    int32_t step = (2 * (delta < 0 ? -delta : delta) + 4) / 5;
+    int speed = 2;
+#if CLIPPER_SYNTH
+    if (!ease_speed) return to;
+    speed = ease_speed == 3 ? 4 : ease_speed;
+#endif
+    int32_t step = (speed * (delta < 0 ? -delta : delta) + 4) / 5;
     return from + (delta < 0 ? -step : step);
 }
 
@@ -127,6 +136,10 @@ static void page_title(char ti[20], char number[8])
     const page_t *pg = cur_page();
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
 #if CLIPPER_SYNTH
+    if (ui.menu) {
+        menu_title(ti, number);
+        return;
+    }
     if (monitor_open) {
         str_cpy(ti, "AUDIO MIXER", 20);
         return;
@@ -193,7 +206,7 @@ UI_SMALL static void draw_head(void)
     if (rec)                                          /* recording armed: white = this track, gray = another */
         te_disc(21, 9, 4, rec == 2u ? TE_RED : C_GRAY);
 #if CLIPPER_SYNTH
-    if (monitor_open || !ui.home) {
+    if (ui.menu || monitor_open || !ui.home) {
         cv_text((240 - text_w(&FONT_S, title)) / 2, 1, &FONT_S, title, C_HI);
     } else
 #endif
@@ -238,7 +251,7 @@ UI_SMALL static void draw_head(void)
             cv_rect(bx + 2 + k * 5, 6, 3, 5, lvl == 1 && batt_level() <= 1 ? C_WHITE : C_HI);
         if (usb.config && !usb.suspended
 #if CLIPPER_SYNTH
-            && ui.home && !monitor_open
+            && ui.home && !ui.menu && !monitor_open
 #endif
         )
             cv_text(bx - 28, 1, &FONT_S, "USB", C_DIM);
@@ -264,8 +277,21 @@ UI_SMALL static void draw_frame(void)
 /* one column: [icon] LABEL / value unit / gauge, redrawn only when it changed.
  * ratio: 0..1000 for the gauge, -1 = no gauge. icon: ICON_* (icons.c), ICON_AUTO = by label */
 #define LABEL_X (FELUCCA_ICONS ? ICON_CELL + ICON_GAP : 0)
-UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc,
-                        int32_t ratio, uint32_t icon)
+static int bipolar_param(const param_desc_t *d)
+{
+    return (d->min < 0 && d->max > 0) || d->fmt == F_CDB;
+}
+
+/* Signed ranges such as -64..63 need independent halves for an exact centre. */
+static int slider_ratio(const param_desc_t *d, int v)
+{
+    if (d->min < 0 && d->max > 0)
+        return 500 + 500 * clamp(v, d->min, d->max) / (v < 0 ? -d->min : d->max);
+    return RATIO(d, v);
+}
+
+UI_SMALL static void draw_column_base(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc,
+                        int32_t ratio, uint32_t icon, int bipolar)
 {
     char l[8], v[8], u[8], key[32];
     int32_t x, gw = 52, fx;
@@ -281,7 +307,7 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     str_cpy(key + str_len(key), u, 8);
     {
         uint32_t n = str_len(key);
-        key[n] = (char)('A' + (vc == C_WHITE) + (vc == C_DIM) * 2);
+        key[n] = (char)('A' + 4 * bipolar + (vc == C_WHITE) + (vc == C_DIM) * 2);
         key[n + 1] = (char)(' ' + (ratio < 0 ? 0 : 1 + ratio / 20));
         key[n + 2] = (char)(icon == ICON_NONE ? '~' : '!' + icon % 90u);   /* same label, other icon */
         key[n + 3] = 0;
@@ -299,7 +325,8 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     }
     uint32_t context = ui.home ? NPAGES : ui.page;
 #if CLIPPER_SYNTH
-    if (monitor_open) context = NPAGES + 1;
+    if (ui.menu) context = NPAGES + 2;
+    else if (monitor_open) context = NPAGES + 1;
 #endif
     int moving = counter_update(&columns[c], str_hash(context, l), v, ratio < 0 ? -1 : ratio * gw / 1000);
     if (!moving && !ui.force && str_eq(key, ui.col[c]))
@@ -315,10 +342,26 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
         int32_t gy = Y_GAUGE - Y_LABEL;
         fx = columns[c].gauge;
         cv_rect(0, gy + 1, gw, 1, C_LINE);
-        cv_rect(0, gy, fx, 3, vc == C_DIM ? C_DIM : TE_DIM[c & 3u]);
+        int zero = bipolar ? gw / 2 : 0;
+        cv_rect(fx < zero ? fx : zero, gy, fx < zero ? zero - fx : fx - zero, 3,
+                vc == C_DIM ? C_DIM : TE_DIM[c & 3u]);
+        if (bipolar) cv_rect(zero, gy - 1, 1, 5, TE_G4);
         cv_rect(fx, gy - 1, 1, 5, vc == C_DIM ? C_HI : vc);
     }
     cv_blit(c * 60u + 4u, Y_LABEL);
+}
+
+static void draw_column(uint32_t c, const char *label, const char *val, const char *unit,
+                        uint16_t vc, int32_t ratio, uint32_t icon)
+{
+    draw_column_base(c, label, val, unit, vc, ratio, icon, 0);
+}
+
+static void draw_param_column(uint32_t c, const param_desc_t *d, int value, const char *val,
+                              const char *unit, int gauge)
+{
+    draw_column_base(c, d->label, val, unit, VAL(c), gauge ? slider_ratio(d, value) : -1,
+                     param_icon(d, value), gauge && bipolar_param(d));
 }
 
 /* Matches voice.c: attack is linear, decay and release are exponential
@@ -1069,7 +1112,7 @@ UI_SMALL static void draw_foot(void)
     }
 #else
     str_cpy(ti, "HOME", sizeof ti);
-    if (monitor_open) {
+    if (ui.menu || monitor_open) {
         show_cursor = 0;
         if (song.playing && t->seq_idx < NSTEP)
             bank = t->seq_idx / 16u;
@@ -1117,7 +1160,7 @@ UI_SMALL static void draw_foot(void)
         char caption[26];
         str_cpy(caption, description, (number_x - 36) / 8 + 1);
         cv_text(32, 20, &FONT_S, caption, C_WHITE);
-    } else if (monitor_open || !ui.home) {
+    } else if (ui.menu || monitor_open || !ui.home) {
         if (song.octave) {
             char oct[8];
             fmt_int(oct, song.octave);
@@ -1141,7 +1184,7 @@ UI_SMALL static void draw_columns(void)
             int16_t *vp;
             const param_desc_t *d = home_param(c, &vp);
             param_format(d, *vp, val, &unit);
-            draw_column(c, d->label, val, unit, VAL(c), RATIO(d, *vp), param_icon(d, *vp));
+            draw_param_column(c, d, *vp, val, unit, 1);
         }
         return;
     }
@@ -1168,7 +1211,7 @@ UI_SMALL static void draw_columns(void)
         param_format(&TP[P_SLEN], t->p[P_SLEN], val, &unit);
         draw_column(2, "LEN", val, unit, VAL(2u), RATIO(&TP[P_SLEN], t->p[P_SLEN]), ICON_AUTO);
         param_format(&TP[P_PAN], t->p[P_PAN], val, &unit);
-        draw_column(3, "PAN", val, unit, VAL(3u), RATIO(&TP[P_PAN], t->p[P_PAN]), param_icon(&TP[P_PAN], t->p[P_PAN]));
+        draw_param_column(3, &TP[P_PAN], t->p[P_PAN], val, unit, 1);
         return;
     }
     if (cur_page()->graph == GR_BROWSE) {
@@ -1198,7 +1241,7 @@ UI_SMALL static void draw_columns(void)
         draw_column(3, "SAVE", "--", "", C_HI, -1, ICON_AUTO);
         return;
     }
-    if (cur_page()->scope == SC_STEP) {                 /* (1.0, SLOOP 2.7.2) NOTES: NOTE PITCH LEN FORCE of the note under edit */
+    if (cur_page()->scope == SC_STEP) {                 /* (1.0, SLOOP 2.7.2) NOTES: NOTE PITCH LEN MOVE of the note under edit */
         const step_t *st = &TSEL->step[ui.cursor];
         char sn[8], sl[8], u[8], ln[8];
         int on = step_on(st);
@@ -1224,7 +1267,11 @@ UI_SMALL static void draw_columns(void)
         else
             str_cpy(ln, "--", 8);
         draw_column(2, "LEN", ln, on ? "STEP" : "", on ? VAL(2u) : C_DIM, -1, ICON_AUTO);
+#if CLIPPER_SYNTH
+        draw_column(3, "MOVE", on ? sn : "--", on ? "STEP" : "", on ? VAL(3u) : C_DIM, -1, ICON_SLIDE);
+#else
         draw_column(3, "FORCE", on ? FORCE_N[note_force(st, k)] : "--", "", on ? VAL(3u) : C_DIM, -1, ICON_AUTO);
+#endif
         return;
     }
     for (c = 0; c < 4u; c++) {
@@ -1273,7 +1320,8 @@ UI_SMALL static void draw_columns(void)
         int vertical = 0;
 #if CLIPPER_SYNTH
         vertical = control_page(cur_page());
-        if (vertical && choice_count(d) > 1 && d->names != N_GO) {
+        if (vertical && d->names == N_GO) val[0] = 0;
+        else if (vertical && choice_count(d) > 1) {
             int n = choice_count(d);
             fmt_int(val, choice_index(d, *vp, n) + 1);
             str_cpy(val + str_len(val), "/", 2);
@@ -1282,7 +1330,7 @@ UI_SMALL static void draw_columns(void)
         }
 #endif
         int gauge = !vertical && !(d->fmt == F_ENUM && d->max < 2);
-        draw_column(c, d->label, val, unit, VAL(c), gauge ? RATIO(d, *vp) : -1, param_icon(d, *vp));
+        draw_param_column(c, d, *vp, val, unit, gauge);
     }
 }
 
@@ -1326,11 +1374,12 @@ static void fader_ticks(int count, int percent)
  * centered on the same 60 px column, including on the mixer. */
 UI_SMALL static void fader_column(uint32_t k, int32_t ratio, int count, int percent, int bipolar)
 {
-    /* Display only. Close 40% of the remaining pixel distance per frame,
+    /* Display only. By default close 40% of the remaining pixel distance per frame,
      * rounding up so the last pixel settles. Never animate between pages. */
     static struct {
         uint32_t frame, page;
         int32_t pos, scale;
+        uint16_t handle;
     } motion[4];
     uint32_t page = monitor_open ? NPAGES : ui.page;
     int32_t target = ratio < 0 ? -1 : 116 - (108 * clamp(ratio, 0, 1000) + 500) / 1000;
@@ -1343,14 +1392,16 @@ UI_SMALL static void fader_column(uint32_t k, int32_t ratio, int count, int perc
     motion[k].page = page;
     motion[k].frame = ui.frame;
     motion[k].pos = pos;
-    if (continuous && pos == old && !ui.force)
+    uint16_t handle = ui.hot_t && ui.hot_col == k ? C_WHITE : TE_MID[k];
+    if (continuous && pos == old && motion[k].handle == handle && !ui.force)
         return;
+    motion[k].handle = handle;
     cv_begin(60, H_GRAPH, C_BLACK);
     if (pos >= 0) {
         /* Inset the end rows after filling so the colour follows the
          * same rounded outline at every level. */
         cv_rect(24, 8, 12, 108, TE_G2);
-        int zero = bipolar ? 62 : 116;
+        int zero = bipolar ? 62 : !monitor_open && filter_side(cur_page(), k) > 0 ? 8 : 116;
         if (pos < zero) cv_rect(24, pos, 12, zero - pos, TE_COL[k]);
         if (pos > zero) cv_rect(24, zero, 12, pos - zero, TE_COL[k]);
         if (bipolar) cv_rect(22, zero, 16, 1, TE_G4);
@@ -1363,8 +1414,8 @@ UI_SMALL static void fader_column(uint32_t k, int32_t ratio, int count, int perc
             }
         }
         fader_ticks(count, percent);
-        cv_rect(21, pos - 2, 18, 4, C_WHITE);
-        cv_rect(20, pos - 1, 20, 2, C_WHITE);
+        cv_rect(21, pos - 2, 18, 4, handle);
+        cv_rect(20, pos - 1, 20, 2, handle);
     }
     cv_blit(60 * k, Y_GRAPH);
 }
@@ -1385,10 +1436,8 @@ UI_SMALL static void draw_controls(void)
             continue;
         }
         int percent = d->fmt == F_PCT;
-        int bipolar = (d->min < 0 && d->max > 0) || d->fmt == F_CDB;
-        int ratio = RATIO(d, *vp);
-        if (bipolar && d->min < 0)
-            ratio = 500 + 500 * clamp(*vp, d->min, d->max) / (*vp < 0 ? -d->min : d->max);
+        int bipolar = bipolar_param(d);
+        int ratio = slider_ratio(d, *vp);
         fader_column(k, ratio, percent ? 100 : d->max - d->min + 1, percent, bipolar);
     }
 }
@@ -1423,7 +1472,7 @@ UI_SMALL static void ui_draw(void)
     }
     ui.frame++;
 #if CLIPPER_SYNTH
-    if (monitor_open) {
+    if (monitor_open && !ui.menu) {
         draw_monitor();
         draw_foot();
         ui_timers();

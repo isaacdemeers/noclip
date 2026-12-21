@@ -117,6 +117,10 @@ static uint8_t usb_rate;                        /* (0.7) menu USB RATE: 0 AUTO, 
 /* GLO > DISPLAY. The existing settings byte stores rate modulo 3,
  * then SEND OFF and counter OFF. Older records (0..5) animate by default. */
 static uint8_t counter_off;
+#if CLIPPER_SYNTH
+static uint8_t ease_speed = 2;  /* OFF, SLOW, NORM, FAST */
+static uint8_t shortcuts[9];
+#endif
 static uint8_t panel_rate_flags(void)
 {
     return (uint8_t)(usb_rate % 3u + (midi_cc_out == SEND_OFF ? 3u : 0u) + (counter_off ? 6u : 0u));

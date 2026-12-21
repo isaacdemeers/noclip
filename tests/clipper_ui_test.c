@@ -625,14 +625,27 @@ int main(int argc, char **argv)
               "NOTES: KNOB 2 changes that note's pitch only (E4 -> F4, the chord's others stay)");
         encs[panel.enc[EN_K3]] = 2; frame();
         check(note_len(t, 4) == 3u && t->step[5].time == ST_TIE && t->step[6].time == ST_TIE, "NOTES: KNOB 3 its length (3 steps: two TIEs)");
+        t->step[4].lvl = LV_HARD << 2;
+        step_t chord = t->step[4];
         encs[panel.enc[EN_K4]] = 1; frame();
-        ok = note_force(&t->step[4], 1) == 3u && ((t->step[4].lvl >> 2) & 3u) == LV_HARD && !(t->step[4].flags & SF_ACCENT);
+        ok = ui.cursor == 5 && ui.note_k == 1 && !step_on(&t->step[4]) &&
+             !memcmp(&chord, &t->step[5], sizeof chord) && note_len(t, 5) == 3 &&
+             !strcmp(ui.big_l[3], "MOVE");
+        frames(10); ppm("ux6-move");
         encs[panel.enc[EN_K4]] = 1; frame();
-        ok &= note_force(&t->step[4], 1) == 4u && (t->step[4].flags & SF_ACCENT);
-        encs[panel.enc[EN_K4]] = -1; frame(); encs[panel.enc[EN_K4]] = -1; frame();
-        encs[panel.enc[EN_K4]] = -1; frame(); encs[panel.enc[EN_K4]] = -1; frame();
-        ok &= note_force(&t->step[4], 1) == 0u && ((t->step[4].lvl >> 2) & 3u) == LV_GHOST && !(t->step[4].flags & SF_ACCENT);
-        check(ok, "NOTES: KNOB 4 its FORCE: HARD, ACC (the step's accent), down to GHOST");
+        ok &= ui.cursor == 5 && t->step[8].note[0] == 55 && !strcmp(ui.msg, "NO ROOM");
+        encs[panel.enc[EN_K4]] = -3; frame();
+        ok &= ui.cursor == 2 && !memcmp(&chord, &t->step[2], sizeof chord) && note_len(t, 2) == 3;
+        encs[panel.enc[EN_K4]] = 2; frame();
+        ok &= ui.cursor == 4 && ui.note_k == 1 && !memcmp(&chord, &t->step[4], sizeof chord);
+        check(ok, "NOTES: K4 moves by detents, preserving chord, selection, length and velocity, stopping at neighbours");
+        cursor_set(0);
+        encs[panel.enc[EN_K4]] = -1; frame();
+        check(!ui.cursor && t->step[0].note[0] == 48 && note_len(t, 0) == 2, "K4 stops at pattern start");
+        cursor_set(10);
+        encs[panel.enc[EN_K4]] = 1; frame();
+        check(ui.cursor == 10 && !step_on(&t->step[10]) && !strcmp(ui.msg, "NO NOTE"), "K4 ignores empty steps");
+        cursor_set(4); ui.note_k = 1; ui.msg_t = 0;
         {
             uint32_t total, p0 = preset_pos(&total);
             encs[panel.enc[EN_PRESET]] = 1; frame();
