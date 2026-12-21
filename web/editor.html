@@ -7,8 +7,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clipper Editor</title>
-<!--PWA--><link rel="manifest" href="../clipper.webmanifest"><meta name="theme-color" content="#000000"><link rel="icon" href="../icon-192.png"><!--/PWA-->
+<title>NOCLIP Editor</title>
+<!--PWA--><link rel="manifest" href="../noclip.webmanifest"><meta name="theme-color" content="#000000"><link rel="icon" href="../icon-192.png"><!--/PWA-->
 <style>
   /* SLOOP 2.4 editor: the FM-1's screen on a big display. Black, the four track colours, the device's own
      Terminus pixel font (tools/gen_webfont.py, inlined: the editor also runs from file://), 16 px and 32 px only
@@ -18,7 +18,7 @@
   @font-face { font-family: "Fukiai"; src: url("fukiai.ttf") format("truetype"); font-display: block; unicode-range: U+EA00-EB09; }
   :root {
     --bg: #000; --s1: #0b0b0e; --s2: #1a1a1e; --s3: #36363c; --line: #232329; --dim: #76767e; --fg2: #c4c4cc; --fg: #f2f2f2;
-    --red: #ff2c34; --t1: #287cff; --t2: #1ecc70; --t3: #ffc618; --t4: #ff621a; --trk: var(--t1);
+    --red: #ff2c34; --t1: #00f89c; --t2: #ffc410; --t3: #ff3830; --t4: #00d4ff; --trk: var(--t1);
     --font: "SLOOP Terminus", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
     color-scheme: dark;
   }
@@ -479,31 +479,8 @@
 <body>
 <div class="app">
   <aside class="side">
-    <a class="brand" href="#sound" aria-label="Clipper">
-      <svg viewBox="20 20 731 220" role="img" aria-hidden="true">
-        <path d="M59.29 200.71 A100.00 100.00 0 1 1 200.71 200.71" fill="none" stroke="#F2F2F2" stroke-width="12" stroke-linecap="round"/>
-        <line x1="101.32" y1="181.00" x2="104.76" y2="81.24" stroke="#F2F2F2" stroke-width="7" stroke-linecap="round"/>
-        <line x1="135.72" y1="181.00" x2="139.16" y2="62.32" stroke="#F2F2F2" stroke-width="7" stroke-linecap="round"/>
-        <line x1="168.40" y1="181.00" x2="171.84" y2="86.40" stroke="#F2F2F2" stroke-width="7" stroke-linecap="round"/>
-        <polygon points="109.92,88.12 110.75,96.96 111.91,105.71 113.40,114.36 115.23,122.93 117.38,131.40 119.87,139.78 122.69,148.08 125.84,156.27 129.33,164.38 133.14,172.40 107.34,172.40" fill="#FFC618"/>
-        <polygon points="144.32,69.20 145.49,79.91 146.99,90.53 148.82,101.06 150.99,111.51 153.49,121.88 156.32,132.15 159.48,142.34 162.98,152.45 166.82,162.47 170.98,172.40 141.74,172.40" fill="#1ECC70"/>
-        <polygon points="177.00,93.28 177.66,101.60 178.64,109.83 179.96,117.96 181.62,126.01 183.60,133.97 185.92,141.83 188.56,149.61 191.54,157.30 194.86,164.89 198.50,172.40 174.42,172.40" fill="#287CFF"/>
-        <polygon points="98.74,91.56 98.74,172.40 56.60,168.96 61.63,161.66 66.48,154.27 71.15,146.78 75.63,139.18 79.94,131.49 84.06,123.70 88.00,115.82 91.76,107.83 95.34,99.74" fill="#FF621A"/>
-        <line x1="73.80" y1="175.84" x2="51.44" y2="167.24" stroke="#F2F2F2" stroke-width="5" stroke-linecap="round"/>
-        <polygon points="58.32,172.40 72.56,173.79 86.81,175.05 101.07,176.16 115.33,177.14 129.61,177.99 143.89,178.69 158.17,179.26 172.47,179.69 186.77,179.98 201.08,180.14 195.92,192.18 184.76,193.14 173.59,193.97 162.42,194.66 151.25,195.21 140.07,195.62 128.89,195.89 117.70,196.03 106.51,196.03 95.32,195.89 84.12,195.62" fill="#F2F2F2"/>
-        <path d="M328.98 149.28 A30.00 30.00 0 1 1 328.98 110.72" fill="none" stroke="#F2F2F2" stroke-width="12" stroke-linecap="round"/>
-        <line x1="364.00" y1="68.00" x2="364.00" y2="160.00" stroke="#F2F2F2" stroke-width="12" stroke-linecap="round"/>
-        <line x1="392.00" y1="100.00" x2="392.00" y2="160.00" stroke="#F2F2F2" stroke-width="12" stroke-linecap="round"/>
-        <circle cx="392.00" cy="72.00" r="6.60" fill="#F2F2F2"/>
-        <circle cx="450.00" cy="130.00" r="30.00" fill="none" stroke="#F2F2F2" stroke-width="12"/>
-        <line x1="420.00" y1="130.00" x2="420.00" y2="196.00" stroke="#F2F2F2" stroke-width="12" stroke-linecap="round"/>
-        <circle cx="538.00" cy="130.00" r="30.00" fill="none" stroke="#F2F2F2" stroke-width="12"/>
-        <line x1="508.00" y1="130.00" x2="508.00" y2="196.00" stroke="#F2F2F2" stroke-width="12" stroke-linecap="round"/>
-        <path d="M648.98 149.28 A30.00 30.00 0 1 1 656.00 130.00" fill="none" stroke="#F2F2F2" stroke-width="12" stroke-linecap="round"/>
-        <line x1="596.00" y1="130.00" x2="656.00" y2="130.00" stroke="#F2F2F2" stroke-width="12" stroke-linecap="round"/>
-        <line x1="684.00" y1="100.00" x2="684.00" y2="160.00" stroke="#F2F2F2" stroke-width="12" stroke-linecap="round"/>
-        <path d="M684.00 130.00 A30.00 30.00 0 0 1 724.26 101.81" fill="none" stroke="#F2F2F2" stroke-width="12" stroke-linecap="round"/>
-      </svg>
+    <a class="brand" href="#sound" aria-label="NOCLIP">
+      <!--LOGO-->
       <span>editor</span>
     </a>
     <nav class="tabs" id="tabs" role="tablist" aria-orientation="vertical">
@@ -529,7 +506,7 @@
       <button id="connect" class="pri" data-t="connect" data-ic="port_usb_c"></button>
       <div class="links"><a class="dim" href="../installer/" data-t="installer"></a><button class="lang" id="lang"></button></div>
       <button id="install" class="pri" data-t="install" hidden></button>
-      <!--DL--><a class="dim" id="offline" href="clipper-editor.html" download="clipper-editor.html" data-t="offline"></a><!--/DL-->
+      <!--DL--><a class="dim" id="offline" href="noclip-editor.html" download="noclip-editor.html" data-t="offline"></a><!--/DL-->
     </div>
   </aside>
 
@@ -872,7 +849,7 @@
       </div>
     </section>
 
-    <footer>Clipper, from SLOOP, based on Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>. GPL-3.0.<br>
+    <footer>NOCLIP, based on Clipper by 3dSam, from SLOOP, based on Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>. GPL-3.0.<br>
       <span data-t="foot"></span> M-VAVE and FM-1 are trademarks of their respective owners.<br>
       <a href="FUKIAI-LICENSE.txt" data-t="iconsCredit"></a> · <span data-t="fontCredit"></span></footer>
   </main>
@@ -894,13 +871,13 @@ const CMD = { INFO: 1, GET: 2, SET: 3, DUMP: 4, DESC: 5, STEP_GET: 6, STEP_SET: 
   FILL_GET: 41, FILL_SET: 42,                         /* v8 (SLOOP 2.4): the steps' fill conditions */
   FM6_GET: 68, FM6_PUT: 69, FM6_LIST: 70, FM6_ERASE: 71,    /* v9 (SLOOP 2.4): the FM6 engine's patches (Felucca 1.0's numbers) */
   DSYN_LIST: 72, DSYN_GET: 73, DSYN_PUT: 74, DSYN_STORE: 75, DSYN_PLAY: 76,   /* v10 (SLOOP 2.5): the SYN drum kits */
-  HY_GET: 77, HY_PUT: 78,                            /* v11 (Clipper): the HYBRID engine's patches */
-  FMX_GET: 90, FMX_PUT: 91, FMX_STORE: 92,           /* v12 (Clipper 0.6): the FMX engine's patches */
-  MSEQ_GET: 93, MSEQ_PUT: 94,                        /* v13 (Clipper 0.8): the MOD SEQ's steps of a part */
-  TUNE_GET: 95, TUNE_PUT: 96 };                      /* v14 (Clipper 0.9): the TUNING (a Scala scale) */
+  HY_GET: 77, HY_PUT: 78,                            /* v11 (NOCLIP): the HYBRID engine's patches */
+  FMX_GET: 90, FMX_PUT: 91, FMX_STORE: 92,           /* v12 (NOCLIP 0.6): the FMX engine's patches */
+  MSEQ_GET: 93, MSEQ_PUT: 94,                        /* v13 (NOCLIP 0.8): the MOD SEQ's steps of a part */
+  TUNE_GET: 95, TUNE_PUT: 96 };                      /* v14 (NOCLIP 0.9): the TUNING (a Scala scale) */
 /* v7: the parameters a step can lock (firmware seq.c p_lockable: the sound, not the sequencer / arp / key / voice
    mode); ids as core.h: LEVEL .. LFO dests, GATE, the sends, GLIDE, PAN, DETUNE, the SLICER, the engine's 8 (from pe0:
-   53, or 78 on Clipper 0.4, whose LFO 2, ENV 2 and matrix at 53..77 are not lockable) */
+   53, or 78 on NOCLIP 0.4, whose LFO 2, ENV 2 and matrix at 53..77 are not lockable) */
 const lockable = (id, pe0 = 53) => id <= 16 || id === 32 || (id >= 33 && id <= 36) || id === 38 || id === 39 || id === 44 || (id >= 45 && id <= 48) || id === 50 || (id >= pe0 && id <= pe0 + 7);
 const MICRO = { MIN: -32, MAX: 31 };                 /* a step's nudge in 1/64 of a step (- early, + late), sent + 64 */
 /* v8: a step's fill condition (firmware core.h FC_*): 0 normal, 1 plays only during a fill, 2 silent during one; 2 bits a
@@ -2045,7 +2022,7 @@ function b64dec(s) {
    6..7 the user preset banks, 32..35 the sample slots USR1..4 (35, USR4: SLOOP 2.4) */
 /* RESTORE: the objects in the order they are written back (banks first; 8 = the FM6 patch bank, firmware v9: a
    file without it restores fine, a v8 device gets no object 8 sent; 9 = the SYN drum kits, firmware v10, likewise;
-   Clipper: 12 / 13 the user presets' side records / tails after 6, 7; 14 the projects' 1.0 blocks after 0 and 2..5) */
+   NOCLIP: 12 / 13 the user presets' side records / tails after 6, 7; 14 the projects' 1.0 blocks after 0 and 2..5) */
 const BK = { FORMAT: "sloop-backup", VERSION: 1, SAMPLES: [32, 33, 34, 35], RESTORE: [6, 7, 12, 13, 8, 9, 2, 3, 4, 5, 0, 14, 1] };
 class BackupError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 /* read everything; progress(done, total bytes) */
@@ -2072,7 +2049,7 @@ async function backupCapture(rq, info, progress = () => {}) {
 }
 /* a backup file -> {id: Uint8Array}; every object checked against its length and CRC */
 function backupObjects(file) {
-  if (!file || file.format !== BK.FORMAT || !(file.version >= 1) || !Array.isArray(file.objects)) throw new BackupError("bkBad", "not a Clipper / SLOOP backup");
+  if (!file || file.format !== BK.FORMAT || !(file.version >= 1) || !Array.isArray(file.objects)) throw new BackupError("bkBad", "not a NOCLIP / SLOOP backup");
   const m = new Map();
   for (const o of file.objects) {
     const d = b64dec(o.data || "");
@@ -2237,7 +2214,7 @@ const mixer = {
       const d = parse[CMD.TRACK_DUMP](await rq(req.trackDump(i)), info);
       tr.tracks[i].pan = ids.pan == null ? null : d.p[ids.pan];
       tr.tracks[i].e0 = d.p[info.pe0];               /* the drum track: its kit */
-      tr.tracks[i].p = d.p;                          /* (Clipper: track 2's values are the LAYER's settings) */
+      tr.tracks[i].p = d.p;                          /* (NOCLIP: track 2's values are the LAYER's settings) */
     }
     return tr;
   },
@@ -2620,7 +2597,7 @@ function makeMockDevice(opt = {}) {
         P("BITCRUSH", [0, 40, 90, 40, 64, 0, 0, 100], [0, 70, 110, 40], 0),
         P("RADIO", [2, 20, 70, 90, 64, 0, 60, 48], [10, 70, 120, 50], 0)] },
   ];
-  if (opt.clipper) {                                /* Clipper: the HYBRID engine (eng_hybrid.c), INFO says protocol 11 */
+  if (opt.clipper) {                                /* NOCLIP: the HYBRID engine (eng_hybrid.c), INFO says protocol 11 */
     ENG.push({ name: "HYBRID", titles: ["FILT", "MACRO"], edit: [D("CUT", F.BIPCT, -64, 63, 0), D("RES", F.BIPCT, -64, 63, 0),
       D("FENV", F.BIPCT, -64, 63, 0), E("PTCH", HY.MOCK_NAMES, 0), D("M1", F.PCT, 0, 127, 0), D("M2", F.PCT, 0, 127, 0),
       D("M3", F.PCT, 0, 127, 0), D("M4", F.PCT, 0, 127, 0)],
@@ -2897,7 +2874,7 @@ function makeMockDevice(opt = {}) {
         b(0);
         break;
       case CMD.INFO:
-        s(opt.legacy ? "FELUCCA 0.4 BETA (MOCK)" : opt.v3 ? "FELUCCA 0.8 (MOCK)" : (opt.clipper ? "FELUCCA CLIPPER 0.2 (MOCK)" : "FELUCCA SLOOP 2.0 (MOCK)")); b(ENG.length); b(P_COUNT); b(G_COUNT); b(NSTEP); b(P_E0);
+        s(opt.legacy ? "FELUCCA 0.4 BETA (MOCK)" : opt.v3 ? "FELUCCA 0.8 (MOCK)" : (opt.clipper ? "FELUCCA NOCLIP 1.0.0 (MOCK)" : "FELUCCA SLOOP 2.0 (MOCK)")); b(ENG.length); b(P_COUNT); b(G_COUNT); b(NSTEP); b(P_E0);
         ENG.forEach((e) => s(e.name));
         if (!opt.legacy) b(NTRK);
         if (v5) b(opt.noBackup ? 5 : opt.v7 ? 7 : opt.v8 ? 8 : opt.v9 ? 9 : opt.clipper ? (JU_E >= 0 ? (opt.clipper === "0.8" ? 13 : 14) : FX_E >= 0 ? 12 : 11) : 10);   /* v10: SYN kits (v9: FM6 patches, v8: fill conditions, v7: nudges and locks, v6: backup) */
@@ -3092,7 +3069,7 @@ function makeMockDevice(opt = {}) {
         if (a.length < 2 || a[0] >= st.smp.length) return null;
         const u = st.smp[a[0]], hd = unpack7(a.slice(1)), dv = new DataView(hd.buffer);
         let rc = 0;
-        if (hd.length >= SMP.HDR_LEN && dv.getUint32(0, true) === WT.MAGIC) {      /* Clipper: a wavetable (eng_wave.c) */
+        if (hd.length >= SMP.HDR_LEN && dv.getUint32(0, true) === WT.MAGIC) {      /* NOCLIP: a wavetable (eng_wave.c) */
           const len = dv.getUint32(16, true);
           if (dv.getUint16(4, true) !== 1 || hd[6] !== WT.NF || hd[7] !== WT.NH || len !== WT.LEN) rc = 2;
           else if (crc32(u.flash.subarray(SMP.DATA_OFF, SMP.DATA_OFF + len)) !== dv.getUint32(20, true)) rc = 3;
@@ -3218,7 +3195,7 @@ function makeMockDevice(opt = {}) {
           b(0); b(st.tune.sys); b(st.tune.root); b(st.tune.deg.length);
           u21(st.tune.period).forEach(b);
           st.tune.deg.slice(1).forEach((d) => u21(d).forEach(b));
-          b(st.tune.a4 - 400);                        /* (Clipper 1.0) */
+          b(st.tune.a4 - 400);                        /* (NOCLIP 1.0) */
         } else {
           const nd = a[2] | 0, g = (k) => a[k] | a[k + 1] << 7 | a[k + 2] << 14, base = 6 + 3 * (nd - 1);
           let rc = a.length < 6 || a[0] >= 14 || a[1] > 11 || nd < 1 || nd > 48 || (a.length !== base && (a.length !== base + 1 || a[base] > 80)) ? 1 : 0;
@@ -3246,7 +3223,7 @@ function makeMockDevice(opt = {}) {
         }
         break;
       }
-      case CMD.HY_GET: case CMD.HY_PUT: {           /* Clipper: editor_hybrid.c */
+      case CMD.HY_GET: case CMD.HY_PUT: {           /* NOCLIP: editor_hybrid.c */
         if (!opt.clipper) return null;
         const pa = a[1], tr = pa < 3 ? st.tracks[pa] : null;
         if (tr && (tr.hySlot !== tr.p[P_E0 + 3] || !tr.hy)) {   /* PTCH turned (or never read): the factory patch */
@@ -3342,10 +3319,10 @@ function makeMockDevice(opt = {}) {
   }
 
   /* a WebMIDI-like access object: one input and one output named "Clipper" */
-  const input = { id: "mock-in", name: "Clipper", type: "input", state: "connected", onmidimessage: null };
+  const input = { id: "mock-in", name: "NOCLIP", type: "input", state: "connected", onmidimessage: null };
   let busy = false;
   const output = {
-    id: "mock-out", name: "Clipper", type: "output", state: "connected",
+    id: "mock-out", name: "NOCLIP", type: "output", state: "connected",
     send(data) {
       const f = unframe(data);
       if (!f) { console.error("mock: refused a frame that is not F0 7D 46 4C ... F7", data); return; }
@@ -4020,7 +3997,7 @@ const PAT = {
     return d;
   },
 
-  /* ---- files (.clipper-pattern.json) and the browser's pattern bank ---- */
+  /* ---- files (.noclip-pattern.json) and the browser's pattern bank ---- */
   toFile(P, name = "") {
     const len = P.len, o = { format: PAT.FILE, version: 1, name: String(name).slice(0, 40), len,
       steps: P.steps.slice(0, len).map((s) => { const c = PAT.cstep(s); return [c.n, c.notes, c.time, c.flags, c.vel, c.lvl, c.rat]; }) };
@@ -4031,7 +4008,7 @@ const PAT = {
   },
   /* a file -> a P of N steps (the steps after its length rest); throws on what is not a pattern */
   fromFile(o, N = 64) {
-    if (!o || o.format !== PAT.FILE || !Array.isArray(o.steps) || !o.steps.length) throw new Error("not a Clipper pattern");
+    if (!o || o.format !== PAT.FILE || !Array.isArray(o.steps) || !o.steps.length) throw new Error("not a NOCLIP pattern");
     const int = (v, lo, hi) => { if (!Number.isFinite(+v)) throw new Error("bad value"); return Math.max(lo, Math.min(hi, Math.round(+v))); };
     const len = int(o.len ?? o.steps.length, 1, N);
     const steps = Array.from({ length: N }, (_, i) => {
@@ -4342,7 +4319,7 @@ const FX = (() => {
    complement). unpack: bytes -> an object to edit; pack: back, every value into its range (as hy_sanitize). */
 const HY = (() => {
   const OSC = ["OFF", "SAW", "PULSE", "TRI", "SINE", "MORPH", "SUPER", "FM", "SYNC", "FOLD", "NOISE"];
-  const FLT = ["OFF", "LP12", "LP24", "BP", "HP", "NOTCH", "PEAK", "MOOG"];   /* (MOOG: Clipper 0.2) */
+  const FLT = ["OFF", "LP12", "LP24", "BP", "HP", "NOTCH", "PEAK", "MOOG"];   /* (MOOG: NOCLIP 0.2) */
   const ROUTE = ["SER", "PAR", "SPLIT"];
   const LFOW = ["SINE", "TRI", "SAW", "SQR", "S&H", "SMTH"];
   const SRC = ["--", "ENV2", "ENV3", "AENV", "LFO1", "LFO2", "LFO3", "VEL", "KEY", "MW", "AT", "BEND", "EXPR", "RAND",
@@ -4444,7 +4421,7 @@ const HY = (() => {
   /* the factory patches as the firmware has them (hybrid_patches.h; web/test_web.mjs checks them), for the mock */
   const MOCK_FACTORY = (() => { const b = b64dec("BgAAbkYABgwERjwABPQAUAABAB4AAAACOigoIB4AAAAAAAACWjJQAEYAPAEeAAAAVwFGDgAMMg8ABTIPAAYyBQkBBwUADAQHAAwMCgAMFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJgAENMSVBQRVIAAAABAPpkAAACAAZaHgAB9AAyAAAAMgAAAAE8GRkUAAAAAAAAAFpkUF8AAH8AASgAAAAUAAAFAAYoBgAMBg4ADCgPAAoyBAkBBgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmQAUE9MWSBQQUQAAAIA/GQoAAIMBFAyAAAAAAAAAAAoAAAAAU4KACgABB4AAAAAAAB/AAAAfwABMgAAAT4AAAUABS0GAAYtDgAMKAQJAQYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACZABTVFJJTkdTAAAAAQAAfwABAAAAAAAAAAAAAAAAAAAeAAACImwsFCgAAAAAAAAAPgAyAAAAAAAoAAAAKAAADgAMHg8AETwBDgweAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJkAEFDSUQAAAAAAAABAABGAAAIAABuFAAAAAAAAAAAFAAAAAFcFAooAAAAAAAAAABQWjwAVhRGAFgBUAAoAAACAAYyBQkBBw4ABjIKAAYeAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmAAU1lOQyBMRUFEAAQTAAAAAQcAAH8yAQQYBQ4AAAAAAAAAAAAAAAAAAAAAAAAAAAB/AABkCloAUAAAACgAAAIABjIHAAYeDgAGKAUJAQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACaABGTSBCRUxMAAAABAAAAAABBwAAfxQBBC0AFAABAAoAAAABbgAAHgAAAAAAAAAAAH8AAFweUABIAAAAKAAAAgcGPAIHCuIFABL6DgAGKA8AEs4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJoAEZNIEtFWVMAAAABAABuAAEC9ABkAAEAAAAAAAAAACgAAAIoRgAeAAAAAAAAAAAAfwAAAH8AACYDAAAoAAAFDgwoDwATKBIADAAJAAweAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmQAV09CQkxFAAAAAAEA9m4AAAEACm4AAAT0AEYAAQA8HgAAAjgeAB4AAAAAAAAAAAB/AAAAfwABFgAAACgAAAUADAYOAAMFDwAMKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACZABSRUVTRQAAAAAABgAAbloAAvQAWjwAAAAAAAAAAB4AAAABYAoAHgAAAAAAAAAAAH8AAEgAPAA8AAAAKAAAAgAB9AUABigOAAUoBAkBBwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAxgAEhPT1ZFUgAAAAABAPtuAAABAAVuAAAAAAAAAAAAHgAAAAEyDywoHgAAAAAAADxQWkYAMgAyAFYBWgAoAAACAAH6BQkBBgoADBQOAAwoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmQAQlJBU1MAAAAAAAUAAHhQAAEABzwAAAoAAAo8AAAoAAFAA0RGAAAAA1ZGAAAAAAB/AAAAfwAFKAAAAFQBWg4ADR4OAA7oBQAMBAYAAQQJAA0UAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACcABWT1gAAAAAAAAAAQAAbgABAwwARgABAAAAAAAAAAoAAAABOB4yMigAAAAAAAAASgo8AAB/AAAoAAAAKAAADgAMKAcADBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJ4AFBMVUNLAAAAAAAKAAB/AAAGAAAoZAAAAAAAAAAAAAAAAAMoWgAAAAAAAAAAAAAAfwB0AH9aAEYAAAAoAAACAAw8AgADHgUADAMOAA/YAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmgAUklTRVIAAAAAAAQAAFAUAQQRHkYAAQoAABQUAH8AAAAABDIeADIAAAAAAAAAAAB/AABGADwAKAAAACgAAAIAAwYOAAMUAgAKPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACeABNRVRBTAAAAAAACQAAfxQBBPQARgABAAAAAAAAAAAUAAACRh4UHgAAAAAAAAAARh4yAEoUMgAoAAAAKAAAAgcFPA4ABTIPAAwoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJkAEZPTEQgQkFTUwACAAB/WgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfwAAAH8AAVoBVQM3AgAFAAEHDgAFxAYPASgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAloAQ0hJUCBMRUFEAAQfAAAAAAcAAG4eAAQMBjIAAAAeAAAABDIKACgAAW4AAAAAAAB/AGRuPGQAHgAAAUYAAAIABigFAAYKBgkBBg4ABigAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACaABHTEFTUyBQQUQABgAAWigAAQcDUAAAAvQAUDwAAFoAATICMjIAAAADUCgAAAAAAH8AAAB/AAUUAAABDAAABQANFAYAFSgGAAceDgAMKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJkAERST05FAAAAAAAEAAB/CgEAAAAAAAAAAAAAAAAAAB4AAAAAAAAAAAAAAAAAAAAAfwAAPAAoACgAAAAoAAACAAEODgARPAcABR4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADG4AODA4IFNVQgAAAAYAAH9QAAYMADJGAAAAAAAAAAAUAAAAAWgKABQABBQAAAAAAAB/AAAAfwAAKAAAACgAAA4ABTIOAAYyDwAMzgQJAQYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACXABUUkFOQ0UAAAAABgAAfzwAAAAAAAAAAAAAAAAAAAoAAAACNhQsKB4AAAAAAAAAThA8AAB/AAAoAAAAKAAADgAMKA8ABTIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJkAFNBVyBQTFVDSwAJDABaKAAEGAg8HgAAAAAAAAAAHgAAAAQ4FAAoAAAAAAAAAAAAfwAAYABgBUYAAAAoAAACAAUyBQAGHg4ABTIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmgAU1BBQ0UgQkVMAAEAAH8AAAAAAAAAAAAAAAAAAAAAAAAAAWQAAAAAAAAAAAAAAEBAQABAQEAAPAAAADwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACZABJTklUAAAAAAAAAQAAbgABAfQEWgABAvQAPAABABQeAAAHJjIwIB4AAAAAAAAAQhgyAEBAQAA8AAAAPAAADgAMMg8ADzIHAAwKCgAMEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJkAE1PT0cgQkFTUwABAPtuAAABAAZkAAADDAAyAAAAHhQAAAc+VB4wFAAAAAAAAARQRjwAQEBAAFIBRgA8AAAFCQEHDgAMMg8ADygKAAwUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmQATU9PRyBMRUFEAAIA+mQeAAIABmQyAAH0ADwAAAAyAAAABzA8JBgAAAAAAAAAZGhaZABAQEABHgAAABYAAAUABR4GAAwIDgAMKA8ADygAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACZABMQURERVIgUEFE");
     return Array.from({ length: b.length / SIZE }, (_, i) => b.slice(i * SIZE, (i + 1) * SIZE)); })();
-  const MOCK_NAMES = ["CLIPPER", "POLY PAD", "STRINGS", "ACID", "SYNC LEAD", "FM BELL", "FM KEYS", "WOBBLE", "REESE", "HOOVER", "BRASS", "VOX", "PLUCK", "RISER", "METAL", "FOLD BASS", "CHIP LEAD", "GLASS PAD", "DRONE", "808 SUB", "TRANCE", "SAW PLUCK", "SPACE BEL", "INIT", "MOOG BASS", "MOOG LEAD", "LADDER PAD"];
+  const MOCK_NAMES = ["NOCLIP", "POLY PAD", "STRINGS", "ACID", "SYNC LEAD", "FM BELL", "FM KEYS", "WOBBLE", "REESE", "HOOVER", "BRASS", "VOX", "PLUCK", "RISER", "METAL", "FOLD BASS", "CHIP LEAD", "GLASS PAD", "DRONE", "808 SUB", "TRANCE", "SAW PLUCK", "SPACE BEL", "INIT", "MOOG BASS", "MOOG LEAD", "LADDER PAD"];
   return { OSC, FLT, ROUTE, LFOW, SRC, DST, SHAPE, SYNC, SIZE, NSLOT, NFACTORY, unpack, pack, sanitize, init, MOCK_FACTORY, MOCK_NAMES,
     cutText: (v) => fmtHz(hz(v)), timeText: (v) => fmtMs(ms(v)), rateText };
 })();
@@ -4524,11 +4501,11 @@ const DSYN_MOCK_KITS = "AAEAHwYMIwRhfAAAGgAALAB/AAAACIgBATYAAxQAPGA5XBZkAEMjUgAA
  * often keep the port name of the first firmware they saw ("X0X FM-1", "USB-MIDI"...): the names the installer accepts
  * (fm1ota.js FM1_PORT, the same list), as in/out pairs of one name, "Clipper" / "Felucca" first, then FM-1, then the
  * generic names. connect() keeps the first pair that answers INFO, so a generic name of other gear is tried and left */
-const FM1_PORT = /fm-1|felucca|sloop|clipper|kayo|ota|composite|sinco|usb-midi/i;
+const FM1_PORT = /fm-1|felucca|sloop|noclip|clipper|kayo|ota|composite|sinco|usb-midi/i;
 function fm1Ports(access) {
   const live = (p) => p.state !== "disconnected" && FM1_PORT.test(p.name || "");
   const ins = [...access.inputs.values()].filter(live), outs = [...access.outputs.values()].filter(live);
-  const rank = (n) => (/clipper|felucca|sloop/i.test(n) ? 0 : /fm-1/i.test(n) ? 1 : 2);
+  const rank = (n) => (/noclip|clipper|felucca|sloop/i.test(n) ? 0 : /fm-1/i.test(n) ? 1 : 2);
   const pairs = [];
   for (const input of ins) {
     const output = outs.find((o) => o.name === input.name) || (outs.length === 1 ? outs[0] : null);
@@ -4553,7 +4530,7 @@ class SetGate {
 }
 /* (after SLOOP 2.6) a sound's values p (common parameters, then the engine's 8 from pe0) in a layout of n values with the
    engine's 8 from ne0: the same layout as it is; else the engine's 8 by their place, and the common ones by position up
-   to the layout both share (SLOOP 2.4 / 2.5: P_E0 53; what SLOOP 2.6 or Clipper added before P_E0 differs; two Clipper
+   to the layout both share (SLOOP 2.4 / 2.5: P_E0 53; what SLOOP 2.6 or NOCLIP added before P_E0 differs; two NOCLIP
    layouts: up to the older one's P_E0): null for the rest (left as the device has them) */
 function patchByCount(p, pe0, n, ne0 = n - 8) {
   const src = Number.isInteger(pe0) && pe0 >= 0 && pe0 + 8 <= p.length ? pe0 : p.length - 8;
@@ -4566,7 +4543,7 @@ function patchByCount(p, pe0, n, ne0 = n - 8) {
 }
 /* (after SLOOP 2.6) a backup's projects in a format the device cannot read stop the restore before anything is written:
    the format of a stored project ("FUN6" low byte first: 6), and the newest a device reads (SLOOP 2.6: 6, 2.4 .. 2.5: 5,
-   older 4; Clipper from 0.4.1: 6, before 5) */
+   older 4; NOCLIP from 0.4.1: 6, before 5) */
 const bkProjFormat = (d) => (d && d.length >= 4 && d[1] === 0x4E && d[2] === 0x55 && d[3] === 0x46 ? d[0] - 0x30 : 0);
 const bkFwAtLeast = (v, want) => {
   const m = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(String(v || ""));
@@ -4575,7 +4552,7 @@ const bkFwAtLeast = (v, want) => {
   for (let i = 0; i < 3; i++) if (a[i] !== want[i]) return a[i] > want[i];
   return true;
 };
-const bkDevFormat = (info) => (/clipper/i.test(info.version || "") ? (bkFwAtLeast(info.version, [0, 4, 1]) ? 6 : 5)
+const bkDevFormat = (info) => (/noclip|clipper/i.test(info.version || "") ? (bkFwAtLeast(info.version, [0, 4, 1]) ? 6 : 5)
   : info.pcount >= 71 ? 6 : info.pcount >= 61 ? 5 : 4);
 /*PROTO-END*/
 
@@ -4652,7 +4629,7 @@ const TEXT = {
     foot: "Chrome か Edge で使えます。", iconsCredit: "アイコン: Fukiai（MIT）Hügelton Instruments",
     nomidi: "このブラウザでは使えません。Chrome か Edge で開いてください。",
     denied: "MIDI（SysEx）の使用が許可されませんでした。",
-    nodevice: "Clipper が見つかりません。USB で接続して、もう一度押してください。",
+    nodevice: "NOCLIP が見つかりません。USB で接続して、もう一度押してください。",
     connecting: "接続中", reading: "読み込み中 ", steploading: "ステップを読み込み中 ",
     ready: "接続しました", disconnected: "切断されました", lost: "FM-1 が外されました",
     noreply: "応答がありません", error: "エラー: ", busy: "処理中",
@@ -4700,7 +4677,7 @@ const TEXT = {
     putDone: "本体に書き込みました: スロット ", storedSlot: "本体に保存しました: スロット ", erasedSlot: "消去しました: スロット ",
     loadedUser: "読み込みました: ", reloaded: "本体で音色が変わったので読み直しました", readingBank: "スロットを読み込み中",
     badEngine: "このファームウェアにないエンジンです: ", flashFail: "書き込みに失敗しました（rc {rc}）",
-    installer: "Clipper インストーラー",
+    installer: "NOCLIP インストーラー",
     offline: "オフライン用にダウンロード（パソコン：Chrome / Edge で開く）",
     install: "アプリをインストール",
     tabSeq: "シーケンサー", tabTracks: "トラック", tabSettings: "設定",
@@ -4734,12 +4711,12 @@ const TEXT = {
     bkTitle: "バックアップ", bkHelp: "FM-1 の中身をすべて 1 つのファイルに保存します: 今の曲、プロジェクト 1〜4（ソングのセクション A〜D）、ユーザープリセット、FM6／FMX の音色バンク、サンプル USR1〜4、設定（色、キャリブレーション、チューニング、ソング、ライト）。復元すると、本体はファイルの状態に戻ります（今の内容は上書きされます）。",
     bkSave: "バックアップを保存", bkLoad: "ファイルから復元", bkSaving: "バックアップ中 ", bkSaved: "バックアップを保存しました",
     bkRestoring: "復元中 ", bkRestored: "復元しました", bkConfirm: "FM-1 の今の内容をすべてこのバックアップで置き換えます。続けますか？",
-    bkBad: "Clipper のバックアップファイルではないか、壊れています: ", bkStop: "FM-1 の再生を止めてから、もう一度復元してください。",
+    bkBad: "NOCLIP のバックアップファイルではないか、壊れています: ", bkStop: "FM-1 の再生を止めてから、もう一度復元してください。",
     bkStale: "本体の内容が途中で変わりました。もう一度バックアップしてください: ", bkRead: "読み取りエラー: ", bkWrite: "書き込みエラー: ", bkRc4: "フラッシュがありません", bkNewer: "この FM-1 のファームウェアより新しい形式のプロジェクトを含むバックアップです。先にアップデートしてから復元してください（何も変更していません）: ",
     system: "システム", firmware: "ファームウェア", sync: "同期", tracksN: "トラック", stepsN: "ステップ数", enginesL: "エンジン",
     smpSlots: "サンプルスロット", userBank: "ユーザープリセット", none: "なし",
     fm6Title: "FM6 の音色（6 オペレーター）", fm6Help: "FM6 エンジンの音色をまるごと編集します。本体のノブ（EDIT の 8 つ）はこの音色の上にかかるマクロです。トラックへ送るとすぐ鳴り、PTCH を回すか別の音を読み込むまでそのトラックの音色になります（プロジェクトは PTCH だけを保存します）。バンク（B1〜B27）に保存すると PTCH で呼び出せます（本体を停止してから）。",
-    hyTitle: "HYBRID の音色（Clipper）", hyHelp: "HYBRID エンジンの音色をまるごと編集します。ボイスごとに 3 オシレーター、2 フィルター、専用のエンベロープ 2 つと LFO 2 つ、16 スロットのモジュレーション・マトリクス。本体のノブはこの上の 8 つの値です（CUT、RES、FENV、PTCH、マクロ M1〜M4 はマトリクスのソース）。LIVE ではすぐに音が変わります。PTCH を回すか別の音を読み込むまでトラックの音色です（プロジェクトは PTCH だけ保存：残したい音色は書き出してください）。",
+    hyTitle: "HYBRID の音色（NOCLIP）", hyHelp: "HYBRID エンジンの音色をまるごと編集します。ボイスごとに 3 オシレーター、2 フィルター、専用のエンベロープ 2 つと LFO 2 つ、16 スロットのモジュレーション・マトリクス。本体のノブはこの上の 8 つの値です（CUT、RES、FENV、PTCH、マクロ M1〜M4 はマトリクスのソース）。LIVE ではすぐに音が変わります。PTCH を回すか別の音を読み込むまでトラックの音色です（プロジェクトは PTCH だけ保存：残したい音色は書き出してください）。",
     msTitle: "MOD SEQ（16ステップ×4レーン）", msHelp: "サウンドのモジュレーション・シーケンサー：16ステップ（-8..7）の4レーン。RATEで進み（サウンドの MOD SEQ カード：RATE・LEN・SMTH・START）、マトリックスのソースSEQ1..SEQ4になります。バーを上下にドラッグ、レーン名のクリックでSHAPEの対象を選択。ライブで変更ごとに送信。サウンドと一緒に保存（ユーザープリセット・プロジェクト）。",
     msShape: "シェイプ", msApply: "レーンに適用",
     lyTitle: "レイヤー（2つ目の音色）", lyHelp: "トラック2の音色をメインの音色と一緒に鳴らします。LAYER：すべての音を両方で。SPLIT：SPLIT より下の鍵盤をレイヤーで。MULTI：レイヤーを専用の MIDI チャンネル（CH）で鳴らす2パート。OCT はレイヤーのオクターブ、LEVEL・PAN・FILT はレイヤー自身の値。レイヤーの音色の選択と SWAP は本体の EDIT > LAYER で。",
@@ -4755,7 +4732,7 @@ const TEXT = {
     hyEnvs: "エンベロープと LFO", hyLfo1: "音量はトラックの ADSR（ENV ページ）、LFO1 はトラックの LFO。どちらもマトリクスのソースです（AENV、LFO1）。",
     hyMatrix: "モジュレーション・マトリクス", hyMatrixHelp: "各スロット：SOURCE × VIA（任意、例：モジュレーション・ホイール）× AMOUNT → DEST。ピッチ系は 0 付近が細かく（ビブラート）、端で広く（±23 半音）。M1〜M4 は 4 つのマクロノブ（CC 16〜19）。",
     hyGlobal: "ピッチベンドと音量", hyRead: "HYBRID の音色を読みました：トラック", hySent: "HYBRID の音色を送りました：トラック",
-    hyLoaded: "読み込みました", hyImported: "読み込みました", hyBadFile: "Clipper の HYBRID 音色ではありません：",
+    hyLoaded: "読み込みました", hyImported: "読み込みました", hyBadFile: "NOCLIP の HYBRID 音色ではありません：",
     fm6ReadBtn: "トラックから読む", fm6SendBtn: "トラックへ送る", fm6Live: "編集しながら送る", fm6Slot: "スロット",
     fm6StoreBtn: "バンクに保存", fm6Import: "SysEx を読み込む", fm6Export: "SysEx に書き出し", fm6BankExport: "バンクを SysEx に書き出し",
     fm6Init: "初期音色", fm6Voice: "ボイス", fm6Ops: "オペレーター", fm6Carriers: "キャリア", fm6Feedback: "フィードバック",
@@ -4802,7 +4779,7 @@ const TEXT = {
     smpModeFiles: "ファイルから（1 ファイル = 1 音）",
     smpModeChop: "録音を切り分ける（CHOP）",
     bkHelpSyn: "FM-1 のすべてを 1 つのファイルに：作業中の音色、ユーザー・プリセット、FM6 / FMX パッチ・バンク、ウェーブテーブル USR1〜USR4、設定（色、キャリブレーション、チューニング、ライト）。復元すると FM-1 はファイルの状態に戻ります（今の内容は置き換えられます）。",
-    wtTab: "ウェーブテーブル", wtIntroSyn: "WAVE エンジン用の自分のウェーブテーブル：スロット 4 つ、USR1〜USR4（FM-1 の TABL）。Clipper はサンプルを鳴らしません。古いバージョンのサンプルが残っているスロットは鳴りません。ウェーブテーブルを上書きするか消してください。",
+    wtTab: "ウェーブテーブル", wtIntroSyn: "WAVE エンジン用の自分のウェーブテーブル：スロット 4 つ、USR1〜USR4（FM-1 の TABL）。NOCLIP はサンプルを鳴らしません。古いバージョンのサンプルが残っているスロットは鳴りません。ウェーブテーブルを上書きするか消してください。",
     wtWhere: "FM-1 では: エンジン WAVE、TABL = USR{n}（EDIT ページの KNOB 1）。上のボタンで自動設定。", wtOldSmp: "サンプル（鳴りません）",
     smpModeWave: "ウェーブテーブル", wtDrop: "ウェーブテーブルの WAV を開くかドロップ", wtDropHint: "Serum 形式（2048 点 × フレーム）、または 1 周期",
     wtHelp: "WAVE エンジン用のウェーブテーブル。16 フレームを均等に選び、各フレームの倍音 1〜128 にして送ります（本体で帯域制限されるので折り返しません）。\n下の 3 で送信し、「トラック 1」で WAVE の TABL = USR に。",
@@ -4836,7 +4813,7 @@ const TEXT = {
     dsNotStored: "まだ保存していません", dsStored: "保存済み",
     dsBad: "FM-1 が受け付けませんでした", dsCopyAsk: "{k} を {x} のコピーにします。よろしいですか？", dsCopied: "コピーしました:",
     dsStop: "ソングを止めてから保存してください", dsFlash: "フラッシュに書けませんでした", dsSaved: "FM-1 に保存しました",
-    dsFileBad: "Clipper のドラムシンセキットではありません", dsOpenAsk: "{x} を {k} に読み込みます。よろしいですか？", dsOpened: "読み込みました:",
+    dsFileBad: "NOCLIP のドラムシンセキットではありません", dsOpenAsk: "{x} を {k} に読み込みます。よろしいですか？", dsOpened: "読み込みました:",
     /* SLOOP 2.5: length, piano roll, MIDI files, song */
     lenLabel: "長さ（ステップ）", viewGrid: "グリッド", viewRoll: "ピアノロール",
     midiExport: "MIDI 書き出し", midiImportBtn: "MIDI 読み込み",
@@ -4876,12 +4853,12 @@ const TEXT = {
     patTextHelp: "1 ステップに 1 語: キーの度数（1 = ルート、8 = 1 オクターブ上のルート）、' で 1 オクターブ上、, で 1 オクターブ下、+ で和音（1+3+5）、> アクセント、~ スライド。- は伸ばす（タイ）、. は休符。範囲の中で繰り返します。",
     patHumanize: "ヒューマナイズ", patApply: "適用",
     patLib: "パターンライブラリ", patSave: "バンクに保存", patLoad: "読み込む", patExport: "ファイルに書き出す", patBankExport: "バンクを書き出す", patImport: "ファイルを読み込む",
-    patLibHelp: "バンクはこのブラウザに保存されます（名前をダブルクリックで読み込み）。ファイル（.clipper-pattern.json）には音、タイ、アクセント、スライド、ベロシティ、ラチェット、レベル、ナッジ、フィル、ロック、長さが入ります。",
+    patLibHelp: "バンクはこのブラウザに保存されます（名前をダブルクリックで読み込み）。ファイル（.noclip-pattern.json）には音、タイ、アクセント、スライド、ベロシティ、ラチェット、レベル、ナッジ、フィル、ロック、長さが入ります。",
     patRangeSet: "範囲をこの値に", laneHelp: "音の上をマウス（または指）でなぞる: ベロシティ、ナッジ（前後、1/64 ステップ）、ラチェット（x1〜x4）、レベル（GHOST、SOFT、NORM、HARD）。",
     chSingle: "単音", chKey3: "キーの三和音", chKey4: "キーの七の和音", pk_bass: "ベース", pk_arp: "アルペジオ", pk_chords: "和音", pk_lead: "リード",
     patName: "パターン名", patStepsShort: "ステップ", patBankEmpty: "保存したパターンはまだありません", patDefName: "パターン",
     patOverwrite: "バンクのパターン {name} を置き換えますか？", patSaved: "バンクに保存しました: ", patLoaded: "パターンを読み込みました",
-    patExported: "パターンファイルを保存しました: ", patImported: "読み込んだパターン: ", patFileBad: "Clipper のパターンファイルではありません",
+    patExported: "パターンファイルを保存しました: ", patImported: "読み込んだパターン: ", patFileBad: "NOCLIP のパターンファイルではありません",
     patBankFail: "このブラウザにバンクを保存できませんでした", patBankFull: "バンクがいっぱいです（128 パターン）",
     patDone: "完了", patSame: "変更はありません", patLocksDropped: "完了。FM-1 の 24 個を超えたロックは入りません: ",
     patUndone: "元に戻しました", patRedone: "やり直しました", patCopied: "コピーしたステップ: ", patPasted: "貼り付けました", patCleared: "範囲を消去しました", patMade: "パターンを生成しました",
@@ -4905,7 +4882,7 @@ const TEXT = {
     foot: "Works in Chrome or Edge.", iconsCredit: "Icons: Fukiai (MIT), Hügelton Instruments",
     nomidi: "This browser cannot do it. Open the page in Chrome or Edge.",
     denied: "MIDI (SysEx) access was not allowed.",
-    nodevice: "Clipper not found. Connect the FM-1 by USB and press Connect again.",
+    nodevice: "NOCLIP not found. Connect the FM-1 by USB and press Connect again.",
     connecting: "Connecting", reading: "Reading ", steploading: "Reading steps ",
     ready: "Connected", disconnected: "Disconnected", lost: "The FM-1 was unplugged",
     noreply: "No reply from the device", error: "Error: ", busy: "Busy",
@@ -4953,7 +4930,7 @@ const TEXT = {
     putDone: "Written to the device: slot ", storedSlot: "Stored on the device: slot ", erasedSlot: "Erased slot ",
     loadedUser: "Loaded ", reloaded: "The sound changed on the device: read again", readingBank: "Reading the slots",
     badEngine: "This firmware has no such engine: ", flashFail: "Write failed (rc {rc})",
-    installer: "Clipper installer",
+    installer: "NOCLIP installer",
     offline: "Download for offline use (a computer: open it in Chrome or Edge)",
     install: "Install the app",
     tabSeq: "Sequencer", tabTracks: "Tracks", tabSettings: "Settings",
@@ -4987,12 +4964,12 @@ const TEXT = {
     bkTitle: "Backup", bkHelp: "Everything on the FM-1 in one file: the music you are working on, the projects 1–4 (the song sections A–D), the user presets, the FM6 / FMX patch bank, the samples USR1–USR4 and the settings (colours, calibration, the tuning, the song, the lights). Restoring puts the FM-1 back as it was in the file (what is on it now is replaced).",
     bkSave: "Save a backup", bkLoad: "Restore from a file", bkSaving: "Backing up ", bkSaved: "Backup saved",
     bkRestoring: "Restoring ", bkRestored: "Restored", bkConfirm: "Replace everything on the FM-1 with this backup?",
-    bkBad: "Not a Clipper backup, or damaged: ", bkStop: "Stop the FM-1 (PLAY), then restore again.",
+    bkBad: "Not a NOCLIP backup, or damaged: ", bkStop: "Stop the FM-1 (PLAY), then restore again.",
     bkStale: "The FM-1 changed during the backup; back up again: ", bkRead: "Read error: ", bkWrite: "Write error: ", bkRc4: "No flash", bkNewer: "This backup holds projects in a newer format than this firmware reads: update the FM-1 first, then restore. Nothing was changed: ",
     system: "System", firmware: "Firmware", sync: "Sync", tracksN: "Tracks", stepsN: "Steps", enginesL: "Engines",
     smpSlots: "Sample slots", userBank: "User presets", none: "none",
     fm6Title: "FM6 patch (six operators)", fm6Help: "Edit the whole patch of the FM6 engine. The device's knobs (the eight EDIT values) are macros on top of it. Sent to a track it plays at once and stays that track's patch until PTCH turns or another sound loads (a project keeps PTCH only); stored in the bank (B1..B27) it is a PTCH value (stop the device first).",
-    hyTitle: "HYBRID patch (Clipper)", hyHelp: "The whole patch of the HYBRID engine: three oscillators, two filters, two envelopes and two LFOs of its own per voice, and a 16-slot modulation matrix. The device's knobs play eight values on top of it (CUT, RES, FENV, PTCH and the macros M1..M4: matrix sources). With LIVE each change is heard at once; the patch stays the track's until PTCH turns or another sound loads (a project keeps PTCH: export the patch to keep it).",
+    hyTitle: "HYBRID patch (NOCLIP)", hyHelp: "The whole patch of the HYBRID engine: three oscillators, two filters, two envelopes and two LFOs of its own per voice, and a 16-slot modulation matrix. The device's knobs play eight values on top of it (CUT, RES, FENV, PTCH and the macros M1..M4: matrix sources). With LIVE each change is heard at once; the patch stays the track's until PTCH turns or another sound loads (a project keeps PTCH: export the patch to keep it).",
     msTitle: "MOD SEQ (four lanes of 16 steps)", msHelp: "The sound's modulation sequencer: four lanes of 16 steps (-8..7), stepping at RATE (the sound's MOD SEQ card: RATE, LEN, SMTH, START), read by the matrix as SEQ1..SEQ4. Drag a bar up or down; click a lane's name to pick it for SHAPE. LIVE sends each change. Kept with the sound (user presets, projects).",
     msShape: "shape", msApply: "Apply to the lane",
     lyTitle: "Layer (a second sound)", lyHelp: "Track 2's sound played with the instrument's. LAYER: every note on both. SPLIT: the keys below SPLIT on the layer. MULTI: the layer on its own MIDI channel (CH), two parts. OCT shifts the layer's notes; LEVEL, PAN and FILT are its own. The layer's sound and SWAP: on the FM-1, EDIT > LAYER.",
@@ -5008,7 +4985,7 @@ const TEXT = {
     hyEnvs: "Envelopes and LFOs", hyLfo1: "The amplitude is the track's ADSR (ENV page) and LFO1 the track's LFO; both are matrix sources too (AENV, LFO1).",
     hyMatrix: "Modulation matrix", hyMatrixHelp: "Each slot: SOURCE × VIA (optional, e.g. the mod wheel) × AMOUNT → DEST. Pitch rows are fine near 0 (vibrato) and wide at the ends (±23 semitones). M1..M4: the four macro knobs, also CC 16..19.",
     hyGlobal: "Pitch bend and level", hyRead: "Read the HYBRID patch of track", hySent: "HYBRID patch sent to track",
-    hyLoaded: "Loaded", hyImported: "Imported", hyBadFile: "Not a Clipper HYBRID patch:",
+    hyLoaded: "Loaded", hyImported: "Imported", hyBadFile: "Not a NOCLIP HYBRID patch:",
     fm6ReadBtn: "Read from track", fm6SendBtn: "Send to track", fm6Live: "Send while editing", fm6Slot: "Slot",
     fm6StoreBtn: "Store in bank", fm6Import: "Import SysEx", fm6Export: "Export SysEx", fm6BankExport: "Export bank as SysEx",
     fm6Init: "Init voice", fm6Voice: "Voice", fm6Ops: "Operators", fm6Carriers: "carriers", fm6Feedback: "feedback",
@@ -5055,7 +5032,7 @@ const TEXT = {
     smpModeFiles: "From files (one note per file)",
     smpModeChop: "Chop a recording",
     bkHelpSyn: "Everything on the FM-1 in one file: the sound you are working on, the user presets, the FM6 / FMX patch bank, the wavetables USR1–USR4 and the settings (colours, calibration, the tuning, the lights). Restoring puts the FM-1 back as it was in the file (what is on it now is replaced).",
-    wtTab: "Wavetables", wtIntroSyn: "Your own wavetables for the WAVE engine: four slots, USR1–USR4 (TABL on the FM-1). Clipper plays no samples: a slot that still holds one from an older version is not played; send a wavetable over it or erase it.",
+    wtTab: "Wavetables", wtIntroSyn: "Your own wavetables for the WAVE engine: four slots, USR1–USR4 (TABL on the FM-1). NOCLIP plays no samples: a slot that still holds one from an older version is not played; send a wavetable over it or erase it.",
     wtWhere: "On the FM-1: engine WAVE, TABL = USR{n} (KNOB 1 on the EDIT page). The button above sets it for you.", wtOldSmp: "a sample (not played)",
     smpModeWave: "Wavetable", wtDrop: "Open or drop a wavetable WAV", wtDropHint: "Serum-style (frames of 2048 points), or one cycle",
     wtHelp: "A wavetable for the WAVE engine. 16 frames are picked evenly and sent as their harmonics 1..128 (the FM-1 band-limits them: no aliasing).\nSend it in step 3, then Track 1: WAVE with TABL = this slot.",
@@ -5089,7 +5066,7 @@ const TEXT = {
     dsNotStored: "not stored yet", dsStored: "stored",
     dsBad: "The FM-1 refused it", dsCopyAsk: "Make {k} a copy of {x}?", dsCopied: "Copied:",
     dsStop: "Stop the song first, then store", dsFlash: "Could not write the flash", dsSaved: "Stored on the FM-1",
-    dsFileBad: "Not a Clipper drum synth kit", dsOpenAsk: "Load {x} into {k}?", dsOpened: "Loaded:",
+    dsFileBad: "Not a NOCLIP drum synth kit", dsOpenAsk: "Load {x} into {k}?", dsOpened: "Loaded:",
     /* SLOOP 2.5: length, piano roll, MIDI files, song */
     lenLabel: "Length (steps)", viewGrid: "Grid", viewRoll: "Piano roll",
     midiExport: "Export MIDI", midiImportBtn: "Import MIDI",
@@ -5129,12 +5106,12 @@ const TEXT = {
     patTextHelp: "One token a step: a degree of the key (1 = the root, 8 = the root an octave up), ' an octave up, , an octave down, + joins the notes of a chord (1+3+5), > accent, ~ slide; - holds the note (tie), . rests. The text repeats over the range.",
     patHumanize: "Humanize", patApply: "Apply",
     patLib: "Pattern library", patSave: "Save to the bank", patLoad: "Load", patExport: "Export file", patBankExport: "Export the bank", patImport: "Import files",
-    patLibHelp: "The bank lives in this browser (double-click a name to load it). Files (.clipper-pattern.json) keep the notes, ties, accents, slides, velocities, ratchets, levels, nudges, fills, locks and the length.",
+    patLibHelp: "The bank lives in this browser (double-click a name to load it). Files (.noclip-pattern.json) keep the notes, ties, accents, slides, velocities, ratchets, levels, nudges, fills, locks and the length.",
     patRangeSet: "Set the range to", laneHelp: "Draw with the mouse (or a finger) over the notes: velocity, nudge (early / late, 1/64 step), ratchet (x1 to x4 hits) or level (GHOST, SOFT, NORM, HARD).",
     chSingle: "single note", chKey3: "triad in key", chKey4: "7th in key", pk_bass: "Bass", pk_arp: "Arpeggio", pk_chords: "Chords", pk_lead: "Lead",
     patName: "Pattern name", patStepsShort: "steps", patBankEmpty: "No pattern saved yet", patDefName: "Pattern",
     patOverwrite: "Replace the pattern {name} in the bank?", patSaved: "Saved in the bank: ", patLoaded: "Pattern loaded",
-    patExported: "Pattern file saved: ", patImported: "Patterns imported: ", patFileBad: "Not a Clipper pattern file",
+    patExported: "Pattern file saved: ", patImported: "Patterns imported: ", patFileBad: "Not a NOCLIP pattern file",
     patBankFail: "This browser could not store the bank", patBankFull: "The bank is full (128 patterns)",
     patDone: "Done", patSame: "Nothing to change", patLocksDropped: "Done; locks over the 24 the FM-1 keeps, left out: ",
     patUndone: "Undone", patRedone: "Redone", patCopied: "Steps copied: ", patPasted: "Pasted", patCleared: "Range cleared", patMade: "Pattern generated",
@@ -5179,7 +5156,7 @@ let tab = (() => {
 })();
 const hasTracks = () => !!dev && !!dev.info && !!dev.info.ntrk;
 /* Clipper (CLIPPER_SYNTH=1): one instrument like the original FM-1: no track bar, no Tracks / Song / drum pages */
-const synthOnly = () => !!dev && !!dev.info && /CLIPPER/.test(dev.info.version || "");
+const synthOnly = () => !!dev && !!dev.info && /NOCLIP|CLIPPER/i.test(dev.info.version || "");
 const SYNTH_HIDE = new Set(["tracks", "song", "kits", "drumsynth"]);
 function showTab(name) {
   if (!TABS.includes(name)) name = "sound";
@@ -5221,7 +5198,7 @@ function renderPanels() {
   if (hint) $("hint").textContent = t(hint);
   $("trackbar").hidden = !(ready && hasTracks() && !syn && TRACK_TABS.has(want));
   $("navtrack").textContent = t(syn ? "navSynth" : "navTrack");
-  $("projhelp").dataset.t = syn ? "projHelpSyn" : "projHelp";    /* (Clipper: one instrument and its layer) */
+  $("projhelp").dataset.t = syn ? "projHelpSyn" : "projHelp";    /* (NOCLIP: one instrument and its layer) */
   $("projhelp").textContent = t($("projhelp").dataset.t);
   const nb = $("tabs").querySelector(`button[data-tab="${want}"]`);   /* the page's title: its name in the side bar */
   $("pagetitle").textContent = nb ? t(nb.dataset.t) : "";
@@ -5274,7 +5251,7 @@ function selfLoad() {
 const stepEdit = new Map(); /* index -> time of the last edit */
 
 /* parameter ids (firmware/src/core.h); used only when P_COUNT / G_COUNT match */
-const EXPECT = { pcount: 61, gcount: [32, 33, 34], pe0: 53 };   /* gcount 33: 2.5's drum DLY (G_DRDLY); 34: Clipper 1.0's
+const EXPECT = { pcount: 61, gcount: [32, 33, 34], pe0: 53 };   /* gcount 33: 2.5's drum DLY (G_DRDLY); 34: NOCLIP 1.0's
                                                                   delay MODE (G_DMODE) */
 /* Clipper 0.4: 25 parameters more just before P_E0 (core.h): LFO 2 (53..55), ENV 2 (56..59), the matrix (60..77) */
 const EXPECT_04 = { pcount: 86, pe0: 78 };
@@ -5489,7 +5466,7 @@ async function load(d) {
   try {
     /* the first frame after opening the port can be lost: a few tries */
     d.info = parse[CMD.INFO](await d.link.request(req.info(), { timeout: 500, retries: 3 }));
-    $("version").textContent = d.info.version.replace(/^FELUCCA (?=CLIPPER)/, "");   /* (INFO keeps "FELUCCA " for the tools) */
+    $("version").textContent = d.info.version.replace(/^FELUCCA (?=NOCLIP|CLIPPER)/, "");   /* (INFO keeps "FELUCCA " for the tools) */
     const total = d.info.pcount + d.info.gcount;
     for (let i = 0; i < d.info.pcount; i++) { sayK("reading", `${i + 1}/${total}`); d.pdesc[i] = await getDescOrNull(0, i); }
     for (let i = 0; i < d.info.gcount; i++) { sayK("reading", `${d.info.pcount + i + 1}/${total}`); d.gdesc[i] = await getDescOrNull(1, i); }
@@ -5788,7 +5765,7 @@ function showValue(k, v, force) {
     c.input.style.setProperty("--a", Math.min(p, z).toFixed(1) + "%");
     c.input.style.setProperty("--p", Math.max(p, z).toFixed(1) + "%");
   }
-  if (!c.scope && (c.id === 78 || c.id === 17) && dev && dev.info.pe0 >= 78) synRelabel();   /* (Clipper: INSERT TYPE, ARP MODE) */
+  if (!c.scope && (c.id === 78 || c.id === 17) && dev && dev.info.pe0 >= 78) synRelabel();   /* (NOCLIP: INSERT TYPE, ARP MODE) */
 }
 /* the user is working on this control: polling and pushes must not move it */
 function touched(k) {
@@ -5860,7 +5837,7 @@ async function afterSoundChange(msg = "ready") {
   await loadSteps();                                /* a preset can bring a pattern */
   if (hasTracks()) await readMixer();               /* the sound names and the selected strip */
   await fm6Follow();                                /* FM6: the track's patch (a PTCH value may have loaded one) */
-  await hyFollow();                                 /* Clipper: the HYBRID patch, the same */
+  await hyFollow();                                 /* NOCLIP: the HYBRID patch, the same */
   await fxFollow();                                 /* Clipper 0.6: the FMX patch, the same */
   await msFollow();                                 /* Clipper 0.8: the MOD SEQ's steps, the same */
   stLoaded();                                       /* (0.7: the sound as loaded: COMPARE's, the diff's) */
@@ -6142,7 +6119,7 @@ function renderSteps() {
   $("drumbar").hidden = $("drumgrid").hidden = !dg;
   $("stepgrid").hidden = $("steptables").hidden = dg;
   renderSeqTools();
-  renderPatBar();                                     /* (Clipper 1.0: the pattern tools, the lanes) */
+  renderPatBar();                                     /* (NOCLIP 1.0: the pattern tools, the lanes) */
   const rollOn = !dg && !isDrum() && RV.view === "roll";   /* (2.5) the piano roll instead of the tiles */
   $("roll").hidden = !rollOn;
   if (rollOn) $("stepgrid").hidden = true;
@@ -6439,7 +6416,7 @@ function midiExport() {
   const len = stepLen(), div = curDiv(), tr = dev.sel || 0, drum = isDrum();
   const notes = drum && drumGrid() && dev.dstepsOk ? SMF.fromDrums(dev.dsteps, len, div) : SMF.fromSteps(dev.steps, len, div);
   if (!notes.length) { sayK("midiEmpty"); return; }
-  downloadBytes(`clipper-track${tr + 1}.mid`, SMF.write(notes, { bpm: gBpm(), ch: drum ? 9 : tr, name: `Clipper track ${tr + 1}` }));
+  downloadBytes(`noclip-track${tr + 1}.mid`, SMF.write(notes, { bpm: gBpm(), ch: drum ? 9 : tr, name: `NOCLIP track ${tr + 1}` }));
   sayK("midiSaved", String(notes.length));
 }
 let MI = null;                                           /* the file being imported: {name, smf, src} */
@@ -7252,7 +7229,7 @@ for (const btn of $("laneseg").children) btn.addEventListener("click", () => {
 $("lgo").addEventListener("click", () => patApply((P, [a, b]) => PAT.setLane(P, PT.lane, +$("lval").value, a, b)));
 window.addEventListener("resize", () => renderLanes());
 
-/* the pattern bank (this browser) and .clipper-pattern.json files */
+/* the pattern bank (this browser) and .noclip-pattern.json files */
 const BANK_KEY = "clipper-pattern-bank";
 function bankRead() {
   try { const v = JSON.parse(localStorage.getItem(BANK_KEY) || "[]"); return Array.isArray(v) ? v.filter((x) => x && typeof x.name === "string" && x.pat) : []; }
@@ -7296,10 +7273,10 @@ $("pdel").addEventListener("click", () => {
 $("pexp").addEventListener("click", () => {
   if (!patOn()) return;
   const name = $("pname").value.trim() || "pattern";
-  download(`${fileSlug(name)}.clipper-pattern.json`, PAT.toFile(patNow(), name));
+  download(`${fileSlug(name)}.noclip-pattern.json`, PAT.toFile(patNow(), name));
   sayK("patExported", name);
 });
-$("pbexp").addEventListener("click", () => download("clipper-patterns.json", { format: "clipper-pattern-bank", version: 1, patterns: bankRead().map((x) => x.pat) }));
+$("pbexp").addEventListener("click", () => download("noclip-patterns.json", { format: "clipper-pattern-bank", version: 1, patterns: bankRead().map((x) => x.pat) }));
 $("pimp").addEventListener("click", () => $("pfile").click());
 $("pfile").addEventListener("change", async (e) => {
   const files = [...e.target.files];
@@ -7311,7 +7288,7 @@ $("pfile").addEventListener("change", async (e) => {
       const pats = j && j.format === "clipper-pattern-bank" && Array.isArray(j.patterns) ? j.patterns : [j];
       for (const p of pats) {
         PAT.fromFile(p, 64);                             /* (refused here when it is not a pattern) */
-        const name = String(p.name || f.name.replace(/\.clipper-pattern\.json$|\.json$/i, "")).trim() || patName();
+        const name = String(p.name || f.name.replace(/\.(?:noclip|clipper)-pattern\.json$|\.json$/i, "")).trim() || patName();
         list = PAT.bankPut(list, name, p);
         got.push([name, p]);
       }
@@ -7527,7 +7504,7 @@ function renderSamples() {
   const P = smpPage, n = dev.smp.nslots;
   if (P.slot >= n) P.slot = 0;
   const hasWave = !!dev.info && dev.info.engines.includes("WAVE");   /* (Clipper 0.2: wavetables into the slots) */
-  const wtOnly = synthOnly();                       /* (Clipper 1.0: no samples: the slots hold wavetables only) */
+  const wtOnly = synthOnly();                       /* (NOCLIP 1.0: no samples: the slots hold wavetables only) */
   if (!hasWave && P.mode === "wave") P.mode = "files";
   if (wtOnly && hasWave) P.mode = "wave";
   if (!P.ui || P.ui.lang !== lang || P.ui.n !== n || P.ui.hasWave !== hasWave || P.ui.wtOnly !== wtOnly) {
@@ -7706,7 +7683,7 @@ function smpButtons() {
   u.send.disabled = smpBusy || !ready;
   for (const b of u.play.children) {
     b.disabled = smpBusy || !x.zones || !hasTracks() || (P.mode === "wave") !== (x.zones === WT.ZONES);
-    b.hidden = synthOnly() && +b.dataset.i > 0;     /* (Clipper: one instrument) */
+    b.hidden = synthOnly() && +b.dataset.i > 0;     /* (NOCLIP: one instrument) */
   }
   u.where.textContent = t(P.mode === "wave" ? "wtWhere" : "smpWhere").replace(/\{n\}/g, k + 1);
 }
@@ -7875,13 +7852,13 @@ function kitDrawWave(cv, p) {
   const w = cv.width = Math.max(60, cv.clientWidth || 200), h = cv.height = 48, g = cv.getContext("2d");
   g.clearRect(0, 0, w, h);
   const s = p.s, n = s.length, keep = kitLen(p) * (p.tune ? Math.pow(2, p.tune / 12) : 1);
-  const col = getComputedStyle(cv).getPropertyValue("--c") || "#ff621a";
+  const col = getComputedStyle(cv).getPropertyValue("--c") || "#00d4ff";
   for (let x = 0; x < w; x++) {
     const a = Math.floor(x / w * n), b = Math.max(a + 1, Math.floor((x + 1) / w * n));
     let pk = 0;
     for (let i = a; i < b && i < n; i += 4) pk = Math.max(pk, Math.abs(s[i]));
     const y = Math.max(1, Math.round(pk / 32768 * (h / 2 - 2)));
-    g.fillStyle = a < keep ? col.trim() || "#ff621a" : "#36363c";
+    g.fillStyle = a < keep ? col.trim() || "#00d4ff" : "#36363c";
     g.fillRect(x, h / 2 - y, 1, y * 2);
   }
 }
@@ -8620,7 +8597,7 @@ function mixToSound(i) {
 }
 
 function renderMixer() {
-  lyRender();                                       /* (Clipper: the LAYER card reads the same TRACK_DUMPs) */
+  lyRender();                                       /* (NOCLIP: the LAYER card reads the same TRACK_DUMPs) */
   const box = $("mixer");
   if (!dev || !dev.mix) { box.replaceChildren(); mixCtl.length = 0; return; }
   const m = dev.mix;
@@ -9552,7 +9529,7 @@ $("fm6bankexp").addEventListener("click", () => op(async () => {
     const r = parse[CMD.FM6_GET](await rq(req.fm6Get(FM6.TARGET.BANK, k)));
     out.push(r.rc ? null : FM6.unpack(r.packed));
   }
-  downloadBytes(`clipper-fm6-bank-${today()}.syx`, FM6.bankSysex(out));
+  downloadBytes(`noclip-fm6-bank-${today()}.syx`, FM6.bankSysex(out));
   sayK("fm6Exported");
 }));
 /* ---------------------------------------------------------------- HYBRID --- */
@@ -9687,7 +9664,7 @@ $("hyload").addEventListener("click", () => op(async () => {
 }));
 $("hyinit").addEventListener("click", () => { hyv = HY.init(); renderHy(); hyChanged(); });
 $("hyname").addEventListener("change", (e) => { hyv.name = HY.sanitize({ ...hyv, name: e.target.value }).name; e.target.value = hyv.name; hyChanged(); });
-$("hyexport").addEventListener("click", () => download(`${fileSlug(hyv.name || "hybrid")}.clipper.json`,
+$("hyexport").addEventListener("click", () => download(`${fileSlug(hyv.name || "hybrid")}.noclip.json`,
   { format: "clipper-hybrid", version: 1, patch: HY.sanitize(hyv) }));
 $("hyimport").addEventListener("click", () => $("hyfile").click());
 $("hyfile").addEventListener("change", async (e) => {
@@ -9790,7 +9767,7 @@ function tuRender() {
   if (!tuv) return;
   $("tusys").value = String(tuv.sys);
   $("turoot").value = String(tuv.root);
-  $("tua4box").hidden = tuv.a4 == null;                /* (Clipper 1.0: the reference pitch) */
+  $("tua4box").hidden = tuv.a4 == null;                /* (NOCLIP 1.0: the reference pitch) */
   if (tuv.a4 != null && document.activeElement !== $("tua4")) $("tua4").value = String(tuv.a4);
   $("tuinfo").textContent = `${t("tuUser")} ${tuv.desc || ""} ${tuv.deg.length} / ${(tuv.period / 16).toFixed(2)} ct: ` +
     tuv.deg.map((d) => (d / 16).toFixed(1)).join(" ");
@@ -10056,7 +10033,7 @@ $("fxstore").addEventListener("click", () => op(async () => {
 }));
 $("fxinit").addEventListener("click", () => { fxv = FX.init(); renderFx(); fxChanged(); });
 $("fxname").addEventListener("change", (e) => { fxv.name = FX.sanitize({ ...fxv, name: e.target.value }).name; e.target.value = fxv.name; fxChanged(); });
-$("fxexport").addEventListener("click", () => download(`${fileSlug(fxv.name || "fmx")}.clipper-fmx.json`,
+$("fxexport").addEventListener("click", () => download(`${fileSlug(fxv.name || "fmx")}.noclip-fmx.json`,
   { format: "clipper-fmx", version: 1, patch: FX.sanitize(fxv) }));
 $("fximport").addEventListener("click", () => $("fxfile").click());
 $("fxfile").addEventListener("change", async (e) => {
@@ -10086,7 +10063,7 @@ function bkReport(e) {
 $("bk-save").addEventListener("click", () => op(async () => {
   try {
     const arc = await backupCapture(rq, dev.info, bkProgress("bkSaving"));
-    download(`Clipper-backup-${today()}.json`, arc);
+    download(`NOCLIP-backup-${today()}.json`, arc);
     sayK("bkSaved");
   } catch (e) { bkReport(e); } finally { $("bk-prog").hidden = true; }
 }));

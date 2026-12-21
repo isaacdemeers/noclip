@@ -7,10 +7,10 @@
   firmware/felucca-VER.fwsc   the package
   webapp/installer/index.html index_pkg.html with fm1pkg.js, fm1ota.js and the metadata inlined
   webapp/editor/index.html    editor.html (+ fukiai.ttf, FUKIAI-LICENSE.txt)
-  webapp/editor/clipper-editor.html  the editor in one file, for offline use (1.1, after SLOOP 2.6): its icon font
+  webapp/editor/noclip-editor.html  the editor in one file, for offline use (1.1, after SLOOP 2.6): its icon font
                               inlined, its links to the installer and the font licence online; opened from the disk
                               in Chrome / Edge (file:// is a secure context: Web MIDI asks for permission)
-  webapp/sw.js, webapp/clipper.webmanifest, webapp/icon-*.png  the site without internet (1.1, after SLOOP 2.6): an
+  webapp/sw.js, webapp/noclip.webmanifest, webapp/icon-*.png  the site without internet (1.1, after SLOOP 2.6): an
                               app to install; opened once online, the installer, the editor and the firmware are
                               kept by the browser and work offline, still on https (on Android a downloaded file
                               opens as content://, where Chrome refuses Web MIDI)
@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ONLINE = "https://isod89.github.io/clipper-fm1/"               # (the offline editor's links)
+ONLINE = "http://127.0.0.1:8767/"               # (the offline editor's links)
 
 
 def offline_editor(html):
@@ -63,16 +63,16 @@ def app_files(out, version, fw_name):
     for f in ICONS:
         shutil.copy(HERE / f, app / f)
     manifest = {
-        "name": "Clipper", "short_name": "Clipper", "id": "editor/", "start_url": "editor/", "scope": "./",
+        "name": "NOCLIP", "short_name": "NOCLIP", "id": "editor/", "start_url": "editor/", "scope": "./",
         "display": "standalone", "background_color": "#000000", "theme_color": "#000000",
-        "description": "Clipper for the M-VAVE FM-1: the editor and the installer, also without internet",
+        "description": "NOCLIP for the M-VAVE FM-1: the editor and the installer, also without internet",
         "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
                   {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
                   {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
     }
-    (app / "clipper.webmanifest").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
+    (app / "noclip.webmanifest").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
     keep = {"installer/": app / "installer" / "index.html", "editor/": app / "editor" / "index.html",
-            "../firmware/" + fw_name: out / "firmware" / fw_name, "clipper.webmanifest": app / "clipper.webmanifest"}
+            "../firmware/" + fw_name: out / "firmware" / fw_name, "noclip.webmanifest": app / "noclip.webmanifest"}
     for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt"):
         if (app / "editor" / f).exists():
             keep["editor/" + f] = app / "editor" / f
@@ -114,15 +114,18 @@ def main(pkg, version, out):
     html = (HERE / "index_pkg.html").read_text(encoding="utf-8")
     lib = strip_module((HERE / "fm1pkg.js").read_text(encoding="utf-8")) + "\n" + \
         strip_module((HERE / "fm1ota.js").read_text(encoding="utf-8"))
-    name = f"clipper-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
+    name = f"noclip-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
     meta = json.dumps({"version": version, "product": product, "pkg": "../../firmware/" + name,
                        "sha256": hashlib.sha256(raw).hexdigest()})   # the page checks the download against it
     for mark in ("/*LIB*/", "/*META*/"):
         if html.count(mark) != 1:
             raise SystemExit(f"index_pkg.html must contain {mark} once; update make_site.py")
     html = html.replace("/*LIB*/", lib).replace("/*META*/", meta)
-    logo = HERE.parent / "assets" / "logo" / "clipper-logo.svg"   # the Clipper logo, inline
-    html = html.replace("<!--LOGO-->", logo.read_text(encoding="utf-8") if logo.exists() else "<b>Clipper</b>")
+    logo = HERE.parent / "assets" / "noclip" / "signature.png"
+    data = base64.b64encode(logo.read_bytes()).decode("ascii")
+    brand = ('<svg viewBox="8 81 366 138" role="img" aria-label="NOCLIP">'
+             f'<image width="376" height="245" href="data:image/png;base64,{data}"/></svg>')
+    html = html.replace("<!--LOGO-->", brand)
     inst, ed, fw = out / "webapp" / "installer", out / "webapp" / "editor", out / "firmware"
     for d in (inst, ed, fw):
         d.mkdir(parents=True, exist_ok=True)
@@ -137,24 +140,25 @@ def main(pkg, version, out):
         notes = HERE / "beta_banner.html"
         banner = notes.read_text(encoding="utf-8") if notes.exists() else "<p><b>BETA</b></p>"
     html = html.replace("<!--BANNER-->", banner)
-    for old in list(fw.glob("felucca-*.fwsc")) + list(fw.glob("sloop-*.fwsc")) + list(fw.glob("clipper-*.fwsc")):   # one package: the current one
+    for old in list(fw.glob("felucca-*.fwsc")) + list(fw.glob("sloop-*.fwsc")) + list(fw.glob("noclip-*.fwsc")):   # one package: the current one
         old.unlink()
     shutil.copy(pkg, fw / name)
     ed_html = (HERE / "editor.html").read_text(encoding="utf-8")
-    dl = f'download="clipper-editor-{re.sub(r"[^A-Za-z0-9.-]", "-", version)}.html"'
-    if ed_html.count('download="clipper-editor.html"') != 1 or html.count('download="clipper-editor.html"') != 1:
-        raise SystemExit('editor.html and index_pkg.html must link download="clipper-editor.html" once; update make_site.py')
-    (ed / "index.html").write_text(ed_html.replace('download="clipper-editor.html"', dl), encoding="utf-8")
-    (ed / "clipper-editor.html").write_text(offline_editor(ed_html), encoding="utf-8")
-    (inst / "index.html").write_text(html.replace('download="clipper-editor.html"', dl), encoding="utf-8")
+    ed_html = ed_html.replace("<!--LOGO-->", brand)
+    dl = f'download="noclip-editor-{re.sub(r"[^A-Za-z0-9.-]", "-", version)}.html"'
+    if ed_html.count('download="noclip-editor.html"') != 1 or html.count('download="noclip-editor.html"') != 1:
+        raise SystemExit('editor.html and index_pkg.html must link download="noclip-editor.html" once; update make_site.py')
+    (ed / "index.html").write_text(ed_html.replace('download="noclip-editor.html"', dl), encoding="utf-8")
+    (ed / "noclip-editor.html").write_text(offline_editor(ed_html), encoding="utf-8")
+    (inst / "index.html").write_text(html.replace('download="noclip-editor.html"', dl), encoding="utf-8")
     for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt"):
         if (HERE / f).exists():
             shutil.copy(HERE / f, ed / f)
     app_files(out, version, name)
     (out / "index.html").write_text(
-        '<!doctype html><meta charset="utf-8"><title>Clipper</title>'
+        '<!doctype html><meta charset="utf-8"><title>NOCLIP</title>'
         '<meta http-equiv="refresh" content="0; url=webapp/installer/">'
-        '<a href="webapp/installer/">Clipper installer</a>\n', encoding="utf-8")
+        '<a href="webapp/installer/">NOCLIP installer</a>\n', encoding="utf-8")
     print(f"site: {out}: webapp/installer ({len(html)} B), webapp/editor, firmware/{name} ({len(raw)} B, {product})")
 
 

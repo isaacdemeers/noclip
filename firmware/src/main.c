@@ -203,7 +203,7 @@ static void fm1_main(void)
 #endif
     settings_init();
     lcd_init();
-    sloop_splash();                                     /* the SLOOP logo (splash.c) */
+    lcd_fill(0, 0, 240, 240, C_BLACK);
     if (felucca_dbg.magic != DBG_MAGIC) {
         memset(&felucca_dbg, 0, sizeof felucca_dbg);
         felucca_dbg.magic = DBG_MAGIC;
@@ -239,12 +239,15 @@ static void fm1_main(void)
     fm1_guard_lock_top();
     fm1_irq_enable_all();
     fm1_delay_ms(30);
+    int intro = 1;
     if ((fm1_in.buttons & 3u) == 3u) {
+        intro = 0;
         panel_setup();                        /* OCT- + OCT+ held at power-on */
         settings_save();
     }
-    fm1_delay_ms(900);                                  /* (the logo stays a moment) */
-    lcd_fill(0, 0, 240, 240, C_BLACK);
+    led_pos_init();
+    uint32_t intro_start = fm1_ms, next_frame = 0;
+    if (!intro) lcd_fill(0, 0, 240, 240, C_BLACK);
 
     healthy_since = fm1_ms;
     for (;;) {
@@ -317,9 +320,9 @@ static void fm1_main(void)
         ed_service();                                   /* web editor SysEx */
         ota_service();                                  /* M-UPGRADE handshake */
         if (usb.id_req) {                               /* (Clipper 1.0) MIDI identity reply: 7D (non-commercial),
-                                                         * family "CL", model "F1", version 1.1 */
+                                                         * family "CL", model "F1", NOCLIP 1.0.0 */
             static const uint8_t ID[15] = {0xF0, 0x7E, 0x7F, 0x06, 0x02, 0x7D, 0x43, 0x4C, 0x46, 0x31,
-                                           1, 1, 0, 0, 0xF7};
+                                           1, 0, 0, 0, 0xF7};
             usb.id_req = 0;
             ota_wire_send(ID, sizeof ID);
         }
@@ -351,6 +354,29 @@ static void fm1_main(void)
 #if FELUCCA_CDC
         cdc_task();
 #endif
+        /* Leave audio, USB, MIDI and update servicing live throughout boot. */
+        if (intro) {
+            uint32_t elapsed = fm1_ms - intro_start;
+            if (fm1_in.notes || fm1_in.notes_pressed || fm1_in.shift || fm1_in.buttons ||
+                fm1_in.pressed || elapsed >= NC_END) {
+                intro = intro_bank = home_fade = 0;
+                ui.force = 1;
+            } else if (elapsed < 2260u) {
+                if (elapsed >= next_frame) {
+                    if (elapsed >= 1900u) ui_leds(); /* underlying configured backlight */
+                    intro_keys(elapsed);
+                    intro_draw(elapsed);
+                    next_frame = elapsed + 24u;
+                } else {
+                    fm1_delay_ms(1);
+                }
+                continue;
+            } else {
+                intro_keys(elapsed);
+                home_fade = 1 + (30 * intro_ease(elapsed-2260, 140) >> 8);
+                ui.force = 1;
+            }
+        }
         felucca_dbg.ui_frames++;
         felucca_dbg.page = ui.page;
         felucca_dbg.home = ui.home;

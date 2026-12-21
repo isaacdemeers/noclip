@@ -37,7 +37,8 @@ run() { echo "== $1"; shift; "$@" || fail=1; }
 # tests that need the built package (update entry, update loader, target cost of the render loops) are skipped
 if [ -n "$HOST_ONLY" ]; then
     mkdir -p build/gen
-    for g in font:felucca_font icons:felucca_icons samples:felucca_samples drumkits:felucca_drumkits logo:sloop_logo; do
+    python3 tools/gen_logo.py build/gen/noclip_logo.h
+    for g in font:felucca_font icons:felucca_icons samples:felucca_samples drumkits:felucca_drumkits; do
         [ -f "build/gen/${g#*:}.h" ] || python3 "tools/gen_${g%%:*}.py" "build/gen/${g#*:}.h" >/dev/null
     done
 else
@@ -117,6 +118,8 @@ fi
 # Clipper synth (CLIPPER_SYNTH=1, what the FM-1 runs): one instrument, HOME = the sound, no tracks / drums / song
 SYN="$CCS -O2 -w -DCLIPPER_SYNTH=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal"
 mkdir -p "$OUT/clipper"
+$SYN -o "$OUT/noclip_intro_test" tests/noclip_intro_test.c -lm
+run "NOCLIP boot artwork, scan phases and final lighting" "$OUT/noclip_intro_test"
 $SYN -o "$OUT/clipper_ui_test" tests/clipper_ui_test.c -lm
 run "Clipper synth: HOME, presets, keys, pages, one track, MIDI omni, no drums / song" "$OUT/clipper_ui_test" "$OUT/clipper"
 $SYN -o "$OUT/clipper_hold_test" tests/hold_rec_test.c -lm

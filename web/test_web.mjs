@@ -608,9 +608,9 @@ function hybridPatch() {
   ok(fx.size === H.SIZE && fx.factory.length === H.NFACTORY, "HYBRID: 128 bytes a patch, as many factory patches as the firmware");
   ok(fx.factory.every((b) => eq(Array.from(H.pack(H.unpack(Uint8Array.from(b)))), b)), "HYBRID: every factory patch unpacks and packs back byte for byte");
   const c = H.unpack(Uint8Array.from(fx.factory[0]));
-  ok(c.name === "CLIPPER" && H.OSC[c.osc[0].type] === "SUPER" && c.osc[2].coarse === -12 && c.osc[2].reset && H.FLT[c.flt[0].type] === "LP24"
+  ok(c.name === "NOCLIP" && H.OSC[c.osc[0].type] === "SUPER" && c.osc[2].coarse === -12 && c.osc[2].reset && H.FLT[c.flt[0].type] === "LP24"
     && H.SRC[c.mod[0].src] === "M1" && H.DST[c.mod[0].dst] === "CUT" && c.mod[0].amt === 50 && H.SRC[c.mod[3].via] === "MW",
-    "HYBRID: CLIPPER reads as hybrid_patches.h writes it (signed values, flags, the matrix)");
+    "HYBRID: NOCLIP reads as hybrid_patches.h writes it (signed values, flags, the matrix)");
   ok(fx.names.every((n, i) => H.unpack(Uint8Array.from(fx.factory[i])).name === n), "HYBRID: every name");
   ok(H.MOCK_FACTORY.length === fx.factory.length && H.MOCK_FACTORY.every((b, i) => eq(Array.from(b), fx.factory[i])) && eq(H.MOCK_NAMES, fx.names),
     "HYBRID: the mock's factory patches are the firmware's");
@@ -844,7 +844,7 @@ async function editorV7() {
   {   /* the backup check: a SLOOP 2.6 project (FUN6) into Clipper 0.4 stops before writing; 0.4.1 reads it */
     const f6 = Uint8Array.of(0x36, 0x4E, 0x55, 0x46), f5 = Uint8Array.of(0x35, 0x4E, 0x55, 0x46);
     ok(E.bkProjFormat(f6) === 6 && E.bkProjFormat(f5) === 5 && E.bkProjFormat(Uint8Array.of(1, 2, 3, 4)) === 0
-      && E.bkDevFormat({ version: "CLIPPER 0.4", pcount: 86 }) === 5 && E.bkDevFormat({ version: "CLIPPER 0.4.1", pcount: 86 }) === 6
+      && E.bkDevFormat({ version: "FELUCCA NOCLIP 1.0.0", pcount: 126 }) === 6 && E.bkDevFormat({ version: "CLIPPER 0.4", pcount: 86 }) === 5 && E.bkDevFormat({ version: "CLIPPER 0.4.1", pcount: 86 }) === 6
       && E.bkDevFormat({ version: "SLOOP 2.6", pcount: 71 }) === 6 && E.bkDevFormat({ version: "FELUCCA SLOOP 2.5", pcount: 61 }) === 5,
       "backup: the project format each firmware reads (Clipper 0.4.1 reads SLOOP 2.6's FUN6)");
   }
@@ -1443,10 +1443,16 @@ function editorTabs() {
   {   /* 2.4: the device's palette as tokens (:root), used through var(--...); outside them only #000 (text on a colour) */
     const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>")).replace(/:root\s*\{[^}]*\}/g, "");
     const hex = [...css.matchAll(/#[0-9a-f]{3,6}\b/gi)].map((m) => m[0].toLowerCase()).filter((c) => c !== "#000");
-    ok(!hex.length && /--t1: #287cff; --t2: #1ecc70; --t3: #ffc618; --t4: #ff621a;/.test(html),
-      "editor: the track colours of the device (ui_studio.c TE_COL), colours only as tokens" + (hex.length ? ` (${hex.join(" ")})` : ""));
-    const te = readFileSync(join(HERE, "../firmware/src/ui_studio.c"), "utf8");
-    ok(/TE_COL\[4\] = \{RGB\(40, 124, 255\), RGB\(30, 204, 112\), RGB\(255, 198, 24\), RGB\(255, 98, 26\)\}/.test(te),
+    ok(!hex.length && /--t1: #00f89c; --t2: #ffc410; --t3: #ff3830; --t4: #00d4ff;/.test(html),
+      "editor: the track colours of the device (gfx.c TE_COL), colours only as tokens" + (hex.length ? ` (${hex.join(" ")})` : ""));
+    const te = readFileSync(join(HERE, "../firmware/src/gfx.c"), "utf8");
+    const shades = ["SEAGRASS", "APRICOT", "CORAL", "CYAN"];
+    const match = shades.every((name, i) => {
+      const row = te.split("\n").find(l => l.replace(/\s+/g," ").startsWith("#define " + name + "(n) ACCENT("));
+      const hex = (row || "").match(/\d+/g)?.map(v => (+v).toString(16).padStart(2, "0")).join("");
+      return hex && html.includes("--t" + (i+1) + ": #" + hex);
+    });
+    ok(match && /TE_COL\[4\] = TE_SHADES\(3\)/.test(te) && te.includes(shades.map(n => n+"(n)").join(", ")),
       "editor: ... the same four as the firmware's TE_COL");
     ok(/SLOOP-FONT\*\/url\(data:font\/ttf;base64,[A-Za-z0-9+\/=]{20000,}\)/.test(html), "editor: the device's Terminus font inlined (tools/gen_webfont.py)");
   }

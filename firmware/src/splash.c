@@ -1,45 +1,106 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* SLOOP boot splash: the logo (tools/gen_logo.py -> sloop_logo.h: 16 colours, RLE runs of
- * (run - 1) << 4 | colour), drawn into the canvas in bands of at most 120 rows. */
-#include "sloop_logo.h"
-static void sloop_logo_draw(uint32_t y0)
+#include "noclip_logo.h"
+#include "fm1_intro.h"
+
+enum { NC_W = 208, NC_H = 60, NC_ROWS = 80, NC_END = 2400 };
+_Static_assert(NC_W * (NC_ROWS + NC_H) <= CV_MAX, "intro must fit in the LCD canvas");
+
+/* Smoothstep, Q8. Use elapsed milliseconds so a slow LCD never delays the keys. */
+static int intro_ease(int ms, int length)
 {
-    uint32_t r0;
-    for (r0 = 0; r0 < SLOOP_SPLASH_H; r0 += 120u) {
-        uint32_t rows = SLOOP_SPLASH_H - r0 > 120u ? 120u : SLOOP_SPLASH_H - r0;
-        uint32_t lo = r0 * SLOOP_SPLASH_W, hi = (r0 + rows) * SLOOP_SPLASH_W, pos = 0, i;
-        cv_begin(SLOOP_SPLASH_W, rows, C_BLACK);
-        for (i = 0; i < sizeof SLOOP_SPLASH_RLE && pos < hi; i++) {
-            uint32_t run = (SLOOP_SPLASH_RLE[i] >> 4) + 1u, c = SLOOP_SPLASH_RLE[i] & 15u, p;
-            if (c && pos + run > lo)
-                for (p = pos < lo ? lo : pos; p < pos + run && p < hi; p++)
-                    cv_px[p - lo] = swap16(SLOOP_SPLASH_PAL[c]);
-            pos += run;
+    int x = clamp(ms, 0, length) * 256 / length;
+    return (x * x * (768 - 2*x) + 32768) >> 16;
+}
+
+/* Transpose as we go. Two sliding windows give a separable blur, with
+ * fractional outer taps to avoid visible jumps between integer radii. */
+static void intro_blur(const uint8_t *src, uint8_t *dst, int w, int h, int radius)
+{
+    int r = radius >> 8, frac = radius & 255;
+    int gain = (1 << 22) / (256 + 2 * radius);
+    for (int y = 0; y < h; y++, src += w) {
+        int sum = 0;
+        for (int x = 0; x < r; x++) sum += src[x];
+        for (int x = 0; x < w; x++) {
+            if (x + r < w) sum += src[x+r];
+            int outer = (x > r ? src[x-r-1] : 0) + (x+r+1 < w ? src[x+r+1] : 0);
+            dst[x*h+y] = ((sum * 256 + outer * frac) * gain + (1 << 21)) >> 22;
+            if (x >= r) sum -= src[x-r];
         }
-        cv_blit((240u - SLOOP_SPLASH_W) / 2u, y0 + r0);
     }
 }
 
-/* the boot screen: the logo, the version, where it comes from */
-static void sloop_splash(void)
+static void intro_draw(int ms)
 {
-    lcd_fill(0, 0, 240, 240, C_BLACK);
-    sloop_logo_draw(10);
-    const char *v = FELUCCA_VERSION;
-    char vb[24];
-    if (v[0] == 'C' && v[1] == 'L' && v[7] == ' ')
-        v += 8;                                         /* "CLIPPER 0.1" -> "0.1" under the wordmark */
-    {   /* (1.0) "1.0 EXP" -> "1.0 EXPERIMENTAL": the boot screen says it whole */
-        uint32_t n = 0;
-        while (v[n] && n < 12u)
-            vb[n] = v[n], n++;
-        vb[n] = 0;
-        if (n >= 4u && vb[n - 4] == ' ' && vb[n - 3] == 'E' && vb[n - 2] == 'X' && vb[n - 1] == 'P' && !v[n])
-            str_cpy(vb + n, "ERIMENTAL", 10);
-        v = vb;
+    int focus = intro_ease(ms, 1400);
+    int alpha = (26 + (230 * focus >> 8)) * (256 - intro_ease(ms-1900, 360)) >> 8;
+    cv_begin(NC_W, NC_ROWS, C_BLACK);
+    /* cv_begin waits for the previous DMA. The unused tail holds both passes. */
+    uint8_t *a = (uint8_t *)(cv_px + NC_W * NC_ROWS), *b = a + NC_W * NC_H;
+    memset(a, 0, NC_W * NC_H);
+    int p = 0;
+    for (unsigned i = 0; i < sizeof NC_WORD; i++) {
+        int v = NC_WORD[i];
+        for (int j = 0; j <= (v >> 4); j++, p++)
+            a[(11 + p / 190) * NC_W + 9 + p % 190] = (v & 15) * 17;
     }
-    cv_begin(240, 36, C_BLACK);
-    cv_text(120 - text_w(&FONT_S, v) / 2, 0, &FONT_S, v, RGB(196, 196, 204));
-    cv_text(120 - text_w(&FONT_S, "based on felucca") / 2, 18, &FONT_S, "based on felucca", RGB(96, 96, 104));
-    cv_blit(0, 202);
+    int radius = 10 * (256 - focus);
+    if (radius) {
+        /* Repeated box blur softens the square corners of a single pass. */
+        for (int pass = 0; pass < 2; pass++) {
+            intro_blur(a,b,NC_W,NC_H,radius * 3 / 4);
+            intro_blur(b,a,NC_H,NC_W,radius * 3 / 4);
+        }
+    }
+    /* 104% to 100%, with subpixel sampling while the logo settles. */
+    int scale = 4096 - ((256 - focus) * 158 >> 8);
+    for (int y = 0; y < NC_H; y++) {
+        int sy = (y - NC_H/2) * scale + (NC_H/2 << 12);
+        int fy = (sy >> 4) & 255;
+        for (int x = 0; x < NC_W; x++) {
+            int sx = (x - NC_W/2) * scale + (NC_W/2 << 12);
+            const uint8_t *s = a + (sy >> 12)*NC_W + (sx >> 12);
+            int g = *s;
+            if (scale != 4096) {
+                int fx = (sx >> 4) & 255;
+                int u = g * (256-fx) + s[1] * fx;
+                int v = s[NC_W] * (256-fx) + s[NC_W+1] * fx;
+                g = (u * (256-fy) + v * fy) >> 16;
+            }
+            g = g * alpha >> 8;
+            cv_px[y*NC_W+x] = swap16(RGB(g,g,g));
+        }
+    }
+    if (ms > 1400) {
+        int edge = 104 * intro_ease(ms-1400, 340) >> 8;
+        p = 0;
+        for (unsigned i = 0; i < sizeof NC_WAVE; i++) {
+            int v = NC_WAVE[i], ink = (v & 15) - 1;
+            for (int j = 0; j <= (v >> 4); j++, p++) {
+                if (ink < 0) continue;
+                int x = p % 184, dist = x < 92 ? 91-x : x-92;
+                int amount = alpha * clamp(edge-dist,0,12) * (1 + ink%3) / 36;
+                uint32_t c = TE_COL[ink/3];
+                cv_px[(54+p/184)*NC_W+12+x] = swap16(scale565(c, amount >> 3));
+            }
+        }
+    }
+    cv_blit(16,90);
+}
+
+static void intro_keys(int ms)
+{
+    static const uint8_t order[8] = {0,4,2,6,1,5,3,7};
+    unsigned bank = intro_bank == 1;
+    uint8_t (*m)[FM1_NCOL] = intro_masks[bank];
+    memset(m, 0, sizeof intro_masks[0]);
+    int fall = 256 - intro_ease(ms-1900, 490);
+    for (int k = 0; k < 27; k++) {
+        int pair = k < 14 ? k : 26-k;
+        int rise = intro_ease(ms - pair*98, 126);
+        int level = (rise*fall + 4096) >> 13;
+        for (int j = 0; j < level; j++)
+            led_put(m[order[j]], 14+k, 1);
+    }
+    intro_bank = bank + 1;
 }

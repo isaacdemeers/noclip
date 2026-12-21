@@ -90,6 +90,12 @@ static void cv_begin(uint32_t w, uint32_t h, uint16_t bg)
 /* Composite Shift before DMA, including on alternate screens. A second
  * transfer after the header would expose the battery underneath each time. */
 static uint8_t cv_shift;
+static uint8_t home_fade; /* 1..31 during the first HOME frames, zero otherwise */
+static uint16_t scale565(uint16_t c, unsigned level)
+{
+    return (uint16_t)((((c & 0xf81fu) * level >> 5) & 0xf81fu) |
+                      (((c & 0x07e0u) * level >> 5) & 0x07e0u));
+}
 static void cv_blit(uint32_t x, uint32_t y)
 {
     if (cv_shift && !x && !y && cv_w == 240 && cv_h >= 16) {
@@ -103,6 +109,9 @@ static void cv_blit(uint32_t x, uint32_t y)
                 cv_px[(row + 3) * 240 + 217 + col] =
                     (arrow[row] << 4) & (1u << col) ? swap16(C_APRICOT) : swap16(C_BLACK);
     }
+    if (home_fade)
+        for (unsigned i = 0; i < cv_w*cv_h; i++)
+            cv_px[i] = swap16(scale565(swap16(cv_px[i]), home_fade));
     lcd_blit(x, y, cv_w, cv_h, cv_px);
 }
 

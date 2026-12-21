@@ -2,7 +2,7 @@
  * Copyright (C) 2026 3dSam (Clipper) */
 /* Clipper's synth interface (CLIPPER_SYNTH 1), on the harness of tests/ui_pages_test.c (the real UI on a
  * framebuffer, the audio running between frames):
- *   power-on: the instrument plays CLIPPER; HOME is the synth screen (no tracks; 0.3: no visualiser)
+ *   power-on: the instrument plays NOCLIP; HOME is the synth screen (no tracks; 0.3: no visualiser)
  *   PRESETS browses the sounds, ALGORITHM jumps from kind to kind (and back); not on a page that edits the sound
  *   one instrument: an old project / the editor selecting another track comes back to track 1; tracks 2..4 and the
  *   drums are silent even with patterns and notes; MIDI plays the instrument on every channel (omni, 10 too)
@@ -62,10 +62,10 @@ int main(int argc, char **argv)
     for (i = 0; i < NPART; i++) { set_engine_of(&trk[i], TRK_DEF[i][0]); apply_preset_to(&trk[i], TRK_DEF[i][1]); trk[i].engine = trk[i].eng_req; }
     TDRUM->p[P_E0] = DRUM_DEFAULT_KIT;
     song.g[G_BPM] = 120;
-    sloop_splash(); ppm("clipper-splash");
+    intro_draw(1800); ppm("noclip-splash");
     go_home(); ui.force = 1; frames(3);
-    check(ui.home && song.sel == 0 && trk[0].eng_req == ENGI_HYBRID && !strcmp(sound_name(), "CLIPPER"),
-          "power-on: HOME, the instrument plays CLIPPER");
+    check(ui.home && song.sel == 0 && trk[0].eng_req == ENGI_HYBRID && !strcmp(sound_name(), "NOCLIP"),
+          "power-on: HOME, the instrument plays NOCLIP");
     key(7); frames(2);                                    /* (a note, for the scope) */
     fm1_in.notes |= 1u << 7; frames(6); ui.force = 1; frame(); ppm("clipper-home"); fm1_in.notes &= ~(1u << 7); frames(30);
     ui.menu = 2; ui.force = 1; frame(); ppm("clipper-about"); ui.menu = 0; ui.force = 1; frame();

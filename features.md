@@ -1,0 +1,215 @@
+# NOCLIP 1.0.0 · Guide des fonctionnalités
+
+[Accueil et installation](README.md) · [Commandes](#commandes) · [Moteurs](#les-23-moteurs) · [Modulation](#modulation) · [Effets](#effets-et-filtres) · [Séquenceur](#séquenceur) · [USB](#audio-usb-et-mixeur) · [MIDI](#midi) · [Réglages](#personnalisation) · [Sauvegardes](#sons-projets-et-éditeur)
+
+Les noms en gras reprennent les commandes du FM-1. **K1 à K4** désignent les quatre potentiomètres de gauche à droite. Une flèche indique une suite d’actions. Le signe **+** indique les commandes à utiliser ensemble.
+
+## De Clipper à NOCLIP
+
+NOCLIP reprend le mode synthétiseur de Clipper 1.3.1. Le séquenceur pilote un instrument, qui peut combiner deux sons. Les quatre pistes, la boîte à rythmes et le mode SONG de SLOOP restent hors de cette configuration. Un projet SLOOP chargé dans ce mode joue uniquement sa première piste.
+
+| Domaine | Base Clipper | Évolution NOCLIP |
+| --- | --- | --- |
+| Jeu | 23 moteurs, sons d’usine, deux parties, arpégiateur | Deux touches SHIFT, neuf raccourcis et retour aux valeurs par défaut |
+| Navigation | Boutons de famille et pages parcourues avec SELECT | Tempo sur HOME avec SHIFT + SELECT, menu HOME en colonnes |
+| Écran | Courbes, oscilloscope, clavier et grille de notes | Intro synchronisée, colonnes colorées, listes et curseurs animés, aide contextuelle |
+| Filtres | Un réglage de filtre sur le son et un sur le master | Deux limites LP et HP liées dans chaque page |
+| Séquenceur | Enregistrement, accords, édition par note, K4 FORCE | K4 MOVE déplace la note ou l’accord. La vélocité reste accessible par pas |
+| Audio | Capture du synthé en USB | Lecture depuis l’ordinateur et mixage local SYNTH / USB |
+| MIDI | CC associés aux paramètres, contrôle externe et MPE | Mode KNOB avec un numéro fixe par commande physique |
+| Éditeur et mise à jour | Édition Web MIDI, bibliothèques, sauvegarde et installation | Identité NOCLIP sur l’appareil, les ports USB et les pages web |
+
+## Commandes
+
+| Geste | Résultat |
+| --- | --- |
+| HOME | Retrouver le son, sa famille, son numéro, son moteur et l’oscilloscope. K1 à K4 modifient ses paramètres principaux |
+| PRESETS / ALGORITHM | Parcourir les sons / changer de famille. Dans NOTES, PRESETS règle le zoom |
+| ENV, LFO, FX, SEL, EDIT, GLO, SAVE, ARP, SEQ | Ouvrir la famille correspondante. Tourner SELECT pour parcourir ses pages |
+| SELECT seul sur HOME | Envoyer la commande MIDI en mode KNOB sans toucher au tempo |
+| SHIFT + SELECT sur HOME | Régler le tempo. Dans les menus, SELECT conserve son rôle de navigation |
+| SHIFT + rotation de K1 à K4 | Rétablir le réglage associé sur HOME, dans les pages de paramètres ou le mixeur |
+| SHIFT + GLO | Ouvrir ou quitter le mixeur |
+| HOME maintenu | Ouvrir les six sections de personnalisation |
+| OCT− / OCT+ | Changer l’octave du clavier en jeu |
+
+### Deux SHIFT et neuf raccourcis
+
+La première et la dernière touche noire, **Fa♯3 et Fa♯5**, servent de SHIFT. Les deux s’éclairent ensemble. Si tu maintiens les deux, SHIFT reste actif jusqu’au dernier relâchement. Ces touches physiques sont réservées aux commandes. Les deux notes restent jouables par MIDI.
+
+1. Ouvre la page à mémoriser, par exemple **FX → DLY**.
+2. Maintiens SHIFT et l’une des neuf touches noires intérieures pendant environ 0,7 s. **SHORTCUT SAVED** confirme l’enregistrement et remplace l’affectation précédente.
+3. Depuis une autre page, maintiens SHIFT et donne une impulsion sur cette même touche. La page revient au relâchement, sans déclencher de note.
+
+Les touches blanches restent jouables. Une note noire commencée avant SHIFT se termine normalement. Les raccourcis vers les pages propres à FMX demandent que ce moteur soit actif.
+
+## Jeu et accordage
+
+- **EDIT → VOICE** propose POLY, MONO, LEGATO et UNISON, avec portamento, allocation des voix, désaccord, unisson polyphonique à deux ou quatre voix par note, largeur stéréo et variations VINTAGE. La configuration standard offre huit voix. Les variantes à 12 ou 16 voix se choisissent à la compilation et demandent davantage de calcul.
+- **EDIT → LAYER** superpose deux sons en LAYER, partage le clavier en SPLIT ou affecte les deux parties à deux canaux MIDI en MULTI. Les réglages incluent le second son, le point de partage, le niveau, l’octave, le panoramique et le filtre.
+- **SEL** règle la tonique, la gamme, la transposition et le jeu en accords. Les accords disponibles comprennent triade, septième, neuvième, sus4 et power chord. STRUM décale les départs des notes. Maintiens SEL pour accéder aux commandes de jeu sur le clavier.
+- **GLO → GLOBAL** regroupe tempo, swing, métronome CLICK et accord fin. **TUNING** règle la fondamentale et le diapason de 400 à 480 Hz. Les tempéraments incluent égal, juste, pythagoricien, mésotonique, Werckmeister III et Kirnberger III, ainsi que Rast, Bayati, slendro, pelog et les divisions de l’octave en 19, 24 ou 31 intervalles égaux. L’éditeur importe les gammes Scala `.scl`.
+
+## Les 23 moteurs
+
+Parcours les familles avec **ALGORITHM** ou filtre la banque par moteur dans **SAVE → PRESETS** avec K2. Les pages **EDIT 1 / 2** s’adaptent au moteur.
+
+| Moteur | Possibilités |
+| --- | --- |
+| HYBRID | Trois oscillateurs, supersaw, FM, synchronisation, repliement d’onde, bruit, modulation en anneau et saturation. Deux filtres en série, en parallèle ou séparés, deux enveloppes, deux LFO, matrice interne de 16 routes et quatre macros |
+| FMX | Six opérateurs, dix formes d’onde, modulation de phase, FM et modulation en anneau. Routage libre, 40 modèles, enveloppe de hauteur et pages OP, OP ENV, ROUTE et STORE |
+| FM6 | Six opérateurs, 32 algorithmes et import de banques DX7 au format SysEx |
+| DIGITAL | FM à quatre opérateurs et huit algorithmes pour pianos électriques, cloches et basses |
+| WAVE | 16 tables de 16 formes chacune et quatre emplacements pour tables WAV utilisateur |
+| WSEQ | 16 séquences synchronisées avec fondus entre formes d’onde, hauteurs et niveaux |
+| VECTOR | Quatre ondes aux coins d’un plan, mélange X/Y et trajectoires automatiques |
+| JUNO | DCO, dent de scie, impulsion à largeur variable, sous-oscillateur, bruit, passe-haut, filtre 24 dB et chorus stéréo I, II ou I+II |
+| ANALOG | Deux oscillateurs analogiques virtuels, PWM, bruit, saturation et huit modèles de filtre |
+| ACID | Basses avec filtre en échelle, accent et glissement entre notes |
+| STRINGS | Registres 16, 8 et 4 pieds avec effet d’ensemble à trois lignes |
+| MACRO | CHORD, SWARM, ADDITIVE et SPEECH avec porte passe-bas |
+| PHASE | Distorsion de phase de type CZ |
+| VPS | Déformation vectorielle de phase et balayages de formants |
+| TERRAIN | Timbre obtenu en déplaçant une trajectoire sur huit surfaces |
+| PHYS | Modélisation de cordes pincées ou sympathiques, barres, cloches et membranes |
+| TRIO | Trois oscillateurs de style 8 bits, modulation en anneau, synchronisation et filtre multimode |
+| LOFI | Impulsions, triangle, mémoire de formes d’onde et balayages de hauteur |
+| WHEEL | Orgue à roues phoniques avec neuf tirettes |
+| VOICE | Voyelles chantées par synthèse de formants |
+| NOISE | Bruits du souffle au timbre métallique avec filtre résonant |
+| GRAIN | Nuages de grains à partir des sources sonores intégrées |
+| SAMPLE | Lecture instrumentale des quatre sources synthétisées en interne, chœur, verre, nappe et souffle |
+
+## Modulation
+
+- **ENV** dessine l’attaque, la décroissance, le maintien et le relâchement. ENV DEST agit sur filtre, hauteur et forme d’onde. ENV 2 dispose d’un mode boucle.
+- **LFO** offre trois oscillateurs basse fréquence. Choisis sinus, triangle, dent de scie, carré ou échantillonnage aléatoire. Le premier propose phase et fondu. Les deux autres fonctionnent librement ou se relancent à chaque note.
+- **LFO → MOD / MATRIX** associe une source à une destination avec une profondeur réglable sur 12 emplacements communs aux moteurs. Les sources comprennent les LFO, les enveloppes, la vélocité, la note, la molette, la pression, l’expression, le hasard, le glissé MPE, les quatre macros et les quatre pistes de modulation.
+- **EDIT → MACROS** regroupe quatre commandes également pilotables par MIDI. **MOD SEQ** programme quatre pistes de valeurs pas à pas avec remplissage, cadence, longueur, lissage et redéclenchement. Elles font évoluer les paramètres indépendamment des notes.
+
+## Effets et filtres
+
+| Page | Réglages |
+| --- | --- |
+| FX | Distorsion et envois vers chorus, délai et réverbération |
+| FX → FILTER | K1 LP, K2 HP et K3 MODL sur le son avant les effets. ANALOG, WAVE et VECTOR proposent SVF, Moog, MS-20, diode, SEM, coupe-bande, passe-bande et passe-haut |
+| INSERT / INSERT 2 | Traitement par son, paramètres et mélange sec/traité. SOFT, HARD, FOLD, FUZZ, CRUSH, PHASER, FLANGER, CHORUS et variantes JUNO |
+| DLY / DLY 2 | Délai synchronisé, réinjection, couleur, dosage et modes MONO, PING-PONG ou TAPE |
+| REVERB | ROOM, PLATE, HALL et SHIMMER à l’octave supérieure |
+| CHORUS | Modulation stéréo avec vitesse et profondeur réglables |
+| EQ+COMP | Égaliseur trois bandes et compression du bus. Un limiteur à anticipation protège la sortie |
+| GLO → MASTER | K1 DUST, K2 LP et K3 HP sur le mix du synthé |
+
+**LP et HP sont liés à l’intérieur de chaque page.** LP part du bas à 0 % et HP du haut à 100 %. Si une limite franchit l’autre, elle l’entraîne. Par exemple, avec HP à 60 %, monter LP à 70 % déplace aussi HP à 70 %. SHIFT + rotation réinitialise le côté choisi. À 0 % LP et 100 % HP, les deux sont désactivés. MASTER et FX → FILTER gardent chacun leurs propres valeurs.
+
+## Arpégiateur
+
+**ARP** règle le mode, la cadence, les octaves et la durée des notes. **ARP 2** ajoute swing, probabilité, maintien et ordre. Avec le mode OFF et HOLD activé, un accord reste audible jusqu’au suivant.
+
+Les 15 modes sont UP, DN, UPDN, RND, ORD, REPEAT, DNUP, UP+8, CONV, DIVG, PINKY, THUMB, WALK, CHORD et TURNG. Ce dernier construit une boucle évolutive à partir des notes tenues, avec mutation, graine et longueur de boucle.
+
+**SPICE** dose les variations de silence, d’octave, de vélocité et de durée sur l’arpège et les pas. **DICE** renouvelle la variation. Maintiens ARP et une touche pendant la lecture pour répéter la note sur la grille. K1 choisit la cadence. En enregistrement, les répétitions sont inscrites dans le motif.
+
+## Séquenceur
+
+### Écrire et déplacer les notes
+
+Ouvre **SEQ → NOTES**. Le clavier du FM-1 ou un clavier MIDI inscrit une note ou un accord au pas courant. Les barres indiquent les durées, le contour blanc identifie la note sélectionnée et le trait mobile suit la lecture. **PRESETS** affiche 8, 16, 32 ou 64 pas.
+
+| Commande | Fonction |
+| --- | --- |
+| K1 | Parcourir les notes, y compris chaque note d’un accord |
+| K2 | Modifier la hauteur de la note sélectionnée |
+| K3 | Allonger ou raccourcir la note |
+| K4 MOVE | Décaler la note ou l’accord d’un pas par cran. Le curseur suit et s’arrête devant une note, une liaison ou la limite du motif |
+| EDIT bref | Supprimer la note sélectionnée en conservant les autres notes de l’accord |
+| OCT+ maintenu | Ouvrir la fiche SLIDE, NUDGE, FILL, MOVE, COPY, DELETE. K1 choisit la ligne, K2 règle la valeur, OCT+ exécute et OCT− ferme |
+
+**SEQ → PATTERN** règle longueur, division, swing et durée des notes. Dans **HOME maintenu → SEQ**, désactive STEP ADVANCE pour réécrire un accord sur place sans avancer au relâchement.
+
+### Enregistrer et jouer en direct
+
+- **REC** enregistre le jeu dans le motif. **Attention, maintenir REC efface le motif.**
+- **SEQ maintenu** répartit les 16 pas sur les touches. Maintiens également un pas pour régler la note avec K1, la vélocité de 1 à 127 avec K2, les répétitions avec K3 et le décalage temporel avec K4. PRESETS permet de verrouiller un paramètre sur le pas.
+- **EDIT maintenu** avec une touche efface cette hauteur sur tout le motif à l’arrêt ou sur les pas traversés pendant la lecture. K1 décale le motif, K2 double ou divise sa longueur par deux, K3 transpose. EDIT + OCT− annule et EDIT + OCT+ rétablit.
+- **GLO maintenu** donne accès au niveau du son avec K1, à une variation FILL pendant le maintien de la touche 9, à une mesure de variation avec la touche 10 et au tempo tapé avec la touche 16. Les conditions FILL et NO FILL de la fiche déterminent quels pas jouent.
+- **FX et SAVE maintenus** laissent le clavier jouable.
+
+## Audio USB et mixeur
+
+![Mixeur à deux sources avec des niveaux d’exemple](docs/noclip/mixer.png)
+
+1. Baisse MASTER, branche le câble USB de données et sélectionne **NOCLIP** dans les sorties audio de l’ordinateur. Lance une piste et remonte progressivement MASTER. Le volume et la sourdine de macOS agissent sur la source USB.
+2. Appuie sur **SHIFT + GLO** puis relâche. Les voyants SHIFT et GLO restent allumés pour signaler le mixeur. Le clavier reste jouable.
+3. K1 règle **SYNTH** et K2 **USB**, de 0 à 100 %. À 100 %, le gain est unitaire. Pour faire ressortir la piste USB, baisse SYNTH. MASTER règle l’ensemble sur la sortie locale.
+4. Appuie sur HOME ou SHIFT + GLO pour retrouver la page précédente, ou directement sur le bouton d’un autre menu. Les niveaux restent actifs jusqu’au redémarrage, qui les ramène à 100 %.
+
+La lecture USB stéréo PCM 16 bits à 44,1 ou 48 kHz rejoint la sortie locale après les effets du synthé. La capture USB prélève le synthé avant les deux niveaux du mixeur. L’ordinateur peut donc enregistrer le FM-1 sans réenregistrer son propre accompagnement.
+
+Si la sortie manque, règle **HOME maintenu → AUDIO → USB SERIAL** sur OFF et redémarre le FM-1. Voir aussi les [détails techniques du flux USB](docs/usb-playback.md).
+
+## MIDI
+
+Les réglages MIDI se répartissent entre **GLO** et le menu **HOME maintenu → MIDI**. L’entrée accepte les notes et les commandes par USB ou TRS. Le port USB sert également à l’éditeur et aux mises à jour SysEx.
+
+| Page | Fonctions |
+| --- | --- |
+| GLO → MIDI | IN CH sur OMNI ou 1 à 16, canal OUT, BEND automatique ou 1 à 24 demi-tons, LOCAL ON/OFF pour éviter les notes doublées par un logiciel |
+| GLO → MIDI 2 | PROG autorise les changements de programme. SEND choisit les CC émis. EWI affecte le souffle CC 2 au volume seul ou au volume et à la pression |
+| GLO → SYSTEM | Sortie des touches seules ou avec séquenceur et arpège, synchronisation interne, USB ou TRS, réception des notes et de l’horloge ou de l’horloge seule |
+| HOME maintenu → MIDI | Envoi d’horloge USB et MPE sur les canaux membres 2 à 16 |
+
+Le synthé reçoit pitch bend, molette, expression, sustain, pression de canal ou polyphonique, macros CC 16 à 19 et messages de mode de canal. Le programme 0 sélectionne le premier son d’usine. La position dans la banque complète vaut `128 × banque CC 0 + programme`, sons utilisateur après les sons d’usine.
+
+### Piloter un logiciel avec les potentiomètres
+
+Dans **GLO → MIDI 2 → SEND**, choisis **KNOB** pour MIDI Learn. Ce mode par défaut suit la commande physique d’une page à l’autre. **CC** reprend les numéros des paramètres compatibles de Clipper. **OFF** coupe l’envoi de ces commandes. La réception reste active.
+
+| Commande | CC en mode KNOB |
+| --- | --- |
+| K1, K2, K3, K4 | 102, 103, 104, 105 |
+| MASTER | 106 |
+| SELECT avec ou sans SHIFT | 107 |
+| PRESETS et ALGORITHM lors du choix des sons | 108 et 109 |
+
+La valeur est ramenée sur 0 à 127. Par exemple, K1 à 75 % dans le mixeur envoie **CC 102, valeur 95**. Un changement de page peut produire un saut au mouvement suivant. Les colonnes vides et les actions sans valeur restent silencieuses.
+
+SELECT envoie à chaque rotation, y compris sur HOME et dans le mixeur. Sa valeur de navigation débute à 64. SHIFT + SELECT sur HOME transmet le tempo ramené à la plage MIDI sans changer cette valeur de navigation.
+
+## Personnalisation
+
+### Écran et animations
+
+Au démarrage, le logo NOCLIP devient net et les 27 touches s’allument des extrémités vers le centre. La forme d’onde apparaît à 1,4 s. Les touches inutiles s’éteignent progressivement selon le mode choisi. HOME prend le relais à 2,4 s. Une touche passe cette intro silencieuse.
+
+Sur fond noir, les colonnes menthe, abricot, corail et cyan correspondent à K1, K2, K3 et K4. Le bandeau affiche le tempo sur HOME, une flèche quand SHIFT est actif et le titre centré dans les menus. Le numéro de page se lit en bas à droite. La zone inférieure conserve les pas et notes jouées, y compris dans le mixeur. Après un mouvement, elle indique brièvement le potentiomètre et le nom du réglage, sans numéro de CC.
+
+Les curseurs bipolaires partent de zéro au centre, y compris dans le bandeau. Les poignées colorées au repos deviennent blanches pendant le réglage. Les graduations à gauche, le défilement des listes et l’animation des chiffres sont visuels et ne changent pas le pas du potentiomètre. Les choix ON/OFF utilisent les mêmes listes à sélection arrondie que les autres options. Les doubles chevrons animés GO indiquent une action.
+
+Dans **GLO → DISPLAY**, K1 règle **ROLL** pour afficher les chiffres immédiatement ou les faire défiler comme un compteur. K2 règle **EASE** pour les listes et curseurs, de OFF à SLOW, NORM ou FAST. Les valeurs initiales sont ROLL ON et EASE NORM.
+
+### Menu HOME
+
+Maintiens HOME, tourne SELECT pour changer de section et utilise K1 à K4 sous les colonnes. Un appui bref sur HOME ferme le menu, même depuis ABOUT. Les touches d’octave ne changent pas de section. Les réglages sont enregistrés à l’arrêt de la lecture.
+
+| Section | Options |
+| --- | --- |
+| SCREEN | Couleur, zoom et accélération des potentiomètres |
+| LIGHTS | Intensité OFF, LOW, MID ou HIGH. Éclairage du clavier éteint, Do seuls, touches blanches ou toutes les touches. Éclairage des notes jouées |
+| AUDIO | Coupe-bas du haut-parleur, audio USB MASTER ou FULL, liaison série USB, fréquence AUTO, 44,1 ou 48 kHz |
+| SEQ | Avance automatique après saisie d’un pas |
+| MIDI | Horloge USB sortante et plage de pitch bend MPE |
+| SYS | Second cœur, calibrage matériel et version du firmware |
+
+Dans SYS, tourne K3 à droite pour lire **ABOUT** et utilise SELECT pour revenir. K2 lance le calibrage après deux rotations à droite. Une rotation à gauche annule avant confirmation. Pour surveiller la charge et les retards audio, consulte CPU, LATE et PEAK dans **GLO → SYSTEM**.
+
+## Sons, projets et éditeur
+
+- **SAVE → PRESETS** parcourt les sons d’usine, les sons utilisateur et les favoris. K2 filtre par moteur ou par banque USER.
+- **EDIT → MORPH** crée deux états A et B et permet de passer progressivement de l’un à l’autre. RANDOM fait varier une section avec une intensité réglable. UNDO parcourt l’historique du son et COMPARE permet d’écouter les différences.
+- **SAVE → USER** conserve un son dans un emplacement utilisateur. **PROJECT** gère les projets. La sauvegarde automatique reprend le travail courant après extinction. Pour conserver plusieurs versions, utilise des emplacements distincts.
+- **SAVE → TOOLS** regroupe l’effacement du motif, la réinitialisation du son et la création d’un projet. Sauvegarde le travail à conserver avant de les utiliser.
+
+Avec le [site local lancé](README.md#installer-sur-mac), ouvre [l’éditeur](http://127.0.0.1:8767/webapp/editor/) dans Chrome ou Edge et autorise MIDI SysEx. L’éditeur permet de modifier les paramètres en direct, d’éditer les sons HYBRID et FMX en détail, de tracer les pistes MOD SEQ et de travailler les motifs avec générateurs, outils de sélection et lignes de vélocité.
+
+Il propose aussi les bibliothèques de sons et de motifs, l’annulation, la comparaison A/B, la génération aléatoire, l’import de banques DX7 `.syx`, de tables d’ondes WAV et de gammes Scala `.scl`, ainsi que la sauvegarde et la restauration complètes du FM-1.

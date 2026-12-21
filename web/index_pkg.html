@@ -5,11 +5,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!--PWA--><link rel="manifest" href="../clipper.webmanifest"><meta name="theme-color" content="#000000"><link rel="icon" href="../icon-192.png"><!--/PWA-->
-<title>Clipper installer</title>
+<!--PWA--><link rel="manifest" href="../noclip.webmanifest"><meta name="theme-color" content="#000000"><link rel="icon" href="../icon-192.png"><!--/PWA-->
+<title>NOCLIP installer</title>
 <style>
   :root { --bg: #000; --fg: #f2f2f2; --dim: #8a8a92; --tile: #16161a; --line: #2a2a30;
-          --blue: #287cff; --green: #1ecc70; --yellow: #ffc618; --orange: #ff621a; --red: #ff2c34; }
+          --blue: #00d4ff; --green: #00f89c; --yellow: #ffc410; --orange: #ff3830; --red: #ff2c34; }
   :root[data-theme="light"] { --bg: #f4f4f2; --fg: #111; --dim: #666; --tile: #e6e6e2; --line: #d0d0cc; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg);
@@ -71,13 +71,13 @@
   <div class="exp" role="note"><b data-t="expTitle"></b><p data-t="expText"></p></div>
   <h1 data-t="kicker"></h1>
   <section data-l="en">
-  <p class="lead">Clipper turns the FM-1 into a deep polyphonic synthesizer: 23 synthesis engines and 407 sounds, from HYBRID (three oscillators, two filters, a 16-slot matrix) to FM, wavetables, vector, wave sequencing, a Juno with its chorus and physical models; a 12-slot modulation matrix, four macros, a modulation sequencer and stereo voices on every sound, hall and shimmer reverbs, eight filter models, microtuning with Scala scales, and every parameter editable in your browser.</p>
+  <p class="lead">NOCLIP turns the FM-1 into a deep polyphonic synthesizer: 23 synthesis engines and 407 sounds, from HYBRID (three oscillators, two filters, a 16-slot matrix) to FM, wavetables, vector, wave sequencing, a Juno with its chorus and physical models; a 12-slot modulation matrix, four macros, a modulation sequencer and stereo voices on every sound, hall and shimmer reverbs, eight filter models, microtuning with Scala scales, and every parameter editable in your browser.</p>
   </section>
   <section data-l="fr">
-  <p class="lead">Clipper fait de la FM-1 un vrai synthétiseur polyphonique : 23 moteurs de synthèse et 407 sons, de HYBRID (trois oscillateurs, deux filtres, une matrice de 16 slots) à la FM, aux tables d'ondes, au vectoriel, au wave sequencing, à un Juno avec son chorus et aux modèles physiques ; une matrice de modulation de 12 slots, quatre macros, un séquenceur de modulation et des voix stéréo sur chaque son, des réverbs hall et shimmer, huit modèles de filtre, le micro-accordage avec les gammes Scala, et chaque paramètre éditable dans ton navigateur.</p>
+  <p class="lead">NOCLIP fait de la FM-1 un vrai synthétiseur polyphonique : 23 moteurs de synthèse et 407 sons, de HYBRID (trois oscillateurs, deux filtres, une matrice de 16 slots) à la FM, aux tables d'ondes, au vectoriel, au wave sequencing, à un Juno avec son chorus et aux modèles physiques ; une matrice de modulation de 12 slots, quatre macros, un séquenceur de modulation et des voix stéréo sur chaque son, des réverbs hall et shimmer, huit modèles de filtre, le micro-accordage avec les gammes Scala, et chaque paramètre éditable dans ton navigateur.</p>
   </section>
   <section data-l="ja">
-  <p class="lead">Clipper は FM-1 を本格的なポリフォニック・シンセサイザーに変えます。23 の音源エンジンと 407 の音色：HYBRID（3 オシレーター、2 フィルター、16 スロットのマトリクス）から FM、ウェーブテーブル、ベクター、ウェーブ・シーケンス、コーラス付きの Juno、物理モデリングまで。すべての音色に 12 スロットのモジュレーション・マトリクス、4 つのマクロ、モジュレーション・シーケンサー、ステレオ・ボイス。ホールとシマーのリバーブ、8 種類のフィルター・モデル、Scala 音階によるマイクロチューニング。すべてのパラメーターをブラウザから編集できます。</p>
+  <p class="lead">NOCLIP は FM-1 を本格的なポリフォニック・シンセサイザーに変えます。23 の音源エンジンと 407 の音色：HYBRID（3 オシレーター、2 フィルター、16 スロットのマトリクス）から FM、ウェーブテーブル、ベクター、ウェーブ・シーケンス、コーラス付きの Juno、物理モデリングまで。すべての音色に 12 スロットのモジュレーション・マトリクス、4 つのマクロ、モジュレーション・シーケンサー、ステレオ・ボイス。ホールとシマーのリバーブ、8 種類のフィルター・モデル、Scala 音階によるマイクロチューニング。すべてのパラメーターをブラウザから編集できます。</p>
   </section>
   <div class="tiles">
     <div class="tile" style="--c: var(--blue)"><b>23</b><span data-t="tEng"></span></div>
@@ -92,12 +92,12 @@
   <p id="status"></p>
   <pre id="log"></pre>
   <a class="ed" href="../editor/" data-t="editor"></a>
-  <p class="small"><a href="../editor/clipper-editor.html" download="clipper-editor.html" data-t="edOffline"></a></p>
+  <p class="small"><a href="../editor/noclip-editor.html" download="noclip-editor.html" data-t="edOffline"></a></p>
   <p><button id="app" class="ed" hidden data-t="appInstall"></button></p>
   <section class="about" data-l="en">
     <h2>Engines</h2>
     <dl class="engines">
-      <div><dt>HYBRID</dt><dd>The Clipper voice. Three oscillators (saw, pulse, triangle, sine with feedback, morph, a seven-saw supersaw, FM, hard sync, wavefolder, noise), ring modulation, drift and drive; two filters (LP12, LP24, a Moog ladder, band-pass, high-pass, notch, peak) in series, in parallel or split; two envelopes and two tempo-synced LFOs per voice; a 16-slot modulation matrix; four macros.</dd></div>
+      <div><dt>HYBRID</dt><dd>The NOCLIP voice. Three oscillators (saw, pulse, triangle, sine with feedback, morph, a seven-saw supersaw, FM, hard sync, wavefolder, noise), ring modulation, drift and drive; two filters (LP12, LP24, a Moog ladder, band-pass, high-pass, notch, peak) in series, in parallel or split; two envelopes and two tempo-synced LFOs per voice; a 16-slot modulation matrix; four macros.</dd></div>
       <div><dt>FMX</dt><dd>Six operators after the Korg opsix: each its own wave (ten) and mode (PM, true linear FM or RING), a ratio or a fixed frequency, its own envelope; any operator into any other with its own amount, 40 templates to start from, a pitch envelope. It also plays the DX7 voices of the bank.</dd></div>
       <div><dt>FM6</dt><dd>Six-operator FM with the DX7's 32 algorithms. Load classic DX7 banks (.syx) from the editor.</dd></div>
       <div><dt>DIGITAL</dt><dd>Four-operator FM with eight algorithms: bells, basses, electric pianos.</dd></div>
@@ -118,8 +118,8 @@
       <div><dt>WHEEL</dt><dd>Tonewheel organ with nine drawbars.</dd></div>
       <div><dt>VOICE</dt><dd>Formant synthesis: sung vowels from the keyboard.</dd></div>
       <div><dt>NOISE</dt><dd>From analog hiss to metallic shift-register tones, through a resonant filter.</dd></div>
-      <div><dt>GRAIN</dt><dd>Granular clouds: on four sources of Clipper's own (a choir, a glass harmonica, a saw ensemble, breath), synthesized.</dd></div>
-      <div><dt>SAMPLE</dt><dd>Clipper's four sources as playable instruments.</dd></div>
+      <div><dt>GRAIN</dt><dd>Granular clouds: on four sources of NOCLIP's own (a choir, a glass harmonica, a saw ensemble, breath), synthesized.</dd></div>
+      <div><dt>SAMPLE</dt><dd>NOCLIP's four sources as playable instruments.</dd></div>
     </dl>
     <h2>Play</h2>
     <ul>
@@ -144,7 +144,7 @@
   <section class="about" data-l="fr">
     <h2>Moteurs</h2>
     <dl class="engines">
-      <div><dt>HYBRID</dt><dd>La voix de Clipper. Trois oscillateurs (dent de scie, pulse, triangle, sinus avec feedback, morph, supersaw à sept dents de scie, FM, hard sync, wavefolder, bruit), modulation en anneau, drift et saturation ; deux filtres (LP12, LP24, ladder Moog, passe-bande, passe-haut, notch, peak) en série, en parallèle ou séparés ; deux enveloppes et deux LFO synchronisables au tempo par voix ; une matrice de modulation de 16 slots ; quatre macros.</dd></div>
+      <div><dt>HYBRID</dt><dd>La voix de NOCLIP. Trois oscillateurs (dent de scie, pulse, triangle, sinus avec feedback, morph, supersaw à sept dents de scie, FM, hard sync, wavefolder, bruit), modulation en anneau, drift et saturation ; deux filtres (LP12, LP24, ladder Moog, passe-bande, passe-haut, notch, peak) en série, en parallèle ou séparés ; deux enveloppes et deux LFO synchronisables au tempo par voix ; une matrice de modulation de 16 slots ; quatre macros.</dd></div>
       <div><dt>FMX</dt><dd>Six opérateurs dans l'esprit du Korg opsix : chacun sa forme d'onde (dix) et son mode (PM, vraie FM linéaire ou RING), un rapport ou une fréquence fixe, son enveloppe ; n'importe quel opérateur vers n'importe quel autre avec sa quantité, 40 modèles de départ, une enveloppe de hauteur. Il joue aussi les voix DX7 de la banque.</dd></div>
       <div><dt>FM6</dt><dd>FM à six opérateurs avec les 32 algorithmes du DX7. Charge les banques DX7 classiques (.syx) depuis l'éditeur.</dd></div>
       <div><dt>DIGITAL</dt><dd>FM à quatre opérateurs, huit algorithmes : cloches, basses, pianos électriques.</dd></div>
@@ -165,8 +165,8 @@
       <div><dt>WHEEL</dt><dd>Orgue à roues phoniques, neuf tirettes.</dd></div>
       <div><dt>VOICE</dt><dd>Synthèse de formants : des voyelles chantées au clavier.</dd></div>
       <div><dt>NOISE</dt><dd>Du souffle analogique aux sons métalliques des registres à décalage, à travers un filtre résonant.</dd></div>
-      <div><dt>GRAIN</dt><dd>Des nuages granulaires : sur quatre sources propres à Clipper (un chœur, un harmonica de verre, un ensemble de dents de scie, du souffle), synthétisées.</dd></div>
-      <div><dt>SAMPLE</dt><dd>Les quatre sources de Clipper en instruments.</dd></div>
+      <div><dt>GRAIN</dt><dd>Des nuages granulaires : sur quatre sources propres à NOCLIP (un chœur, un harmonica de verre, un ensemble de dents de scie, du souffle), synthétisées.</dd></div>
+      <div><dt>SAMPLE</dt><dd>Les quatre sources de NOCLIP en instruments.</dd></div>
     </dl>
     <h2>Jouer</h2>
     <ul>
@@ -191,7 +191,7 @@
   <section class="about" data-l="ja">
     <h2>エンジン</h2>
     <dl class="engines">
-      <div><dt>HYBRID</dt><dd>Clipper のボイス。3 オシレーター（ノコギリ波、パルス、三角波、フィードバック付きサイン、モーフ、7 本のスーパーソウ、FM、ハードシンク、ウェーブフォルダー、ノイズ）、リングモジュレーション、ドリフト、ドライブ。2 フィルター（LP12、LP24、Moog ラダー、BP、HP、ノッチ、ピーク）を直列・並列・スプリットで。ボイスごとに 2 エンベロープとテンポ同期できる 2 LFO、16 スロットのマトリクス、4 つのマクロ。</dd></div>
+      <div><dt>HYBRID</dt><dd>NOCLIP のボイス。3 オシレーター（ノコギリ波、パルス、三角波、フィードバック付きサイン、モーフ、7 本のスーパーソウ、FM、ハードシンク、ウェーブフォルダー、ノイズ）、リングモジュレーション、ドリフト、ドライブ。2 フィルター（LP12、LP24、Moog ラダー、BP、HP、ノッチ、ピーク）を直列・並列・スプリットで。ボイスごとに 2 エンベロープとテンポ同期できる 2 LFO、16 スロットのマトリクス、4 つのマクロ。</dd></div>
       <div><dt>FMX</dt><dd>Korg opsix に着想を得た 6 オペレーター。オペレーターごとに波形（10 種）とモード（PM、リニア FM、リング）、レシオまたは固定周波数、専用エンベロープ。どのオペレーターからどのオペレーターへも量を決めて接続でき、40 のテンプレート、ピッチ・エンベロープ付き。バンクの DX7 音色も演奏できます。</dd></div>
       <div><dt>FM6</dt><dd>DX7 の 32 アルゴリズムを持つ 6 オペレーター FM。エディタから DX7 のバンク（.syx）を読み込めます。</dd></div>
       <div><dt>DIGITAL</dt><dd>4 オペレーター FM、8 アルゴリズム：ベル、ベース、エレピ。</dd></div>
@@ -212,8 +212,8 @@
       <div><dt>WHEEL</dt><dd>9 本のドローバーを持つトーンホイール・オルガン。</dd></div>
       <div><dt>VOICE</dt><dd>フォルマント合成：鍵盤で歌う母音。</dd></div>
       <div><dt>NOISE</dt><dd>アナログのヒスからシフトレジスターの金属音まで、レゾナンス・フィルターを通して。</dd></div>
-      <div><dt>GRAIN</dt><dd>グラニュラー・クラウド：Clipper 独自に合成した 4 つの素材（コーラス、グラス・ハーモニカ、ノコギリ波アンサンブル、ブレス）。</dd></div>
-      <div><dt>SAMPLE</dt><dd>Clipper の 4 つの素材を楽器として。</dd></div>
+      <div><dt>GRAIN</dt><dd>グラニュラー・クラウド：NOCLIP 独自に合成した 4 つの素材（コーラス、グラス・ハーモニカ、ノコギリ波アンサンブル、ブレス）。</dd></div>
+      <div><dt>SAMPLE</dt><dd>NOCLIP の 4 つの素材を楽器として。</dd></div>
     </dl>
     <h2>演奏</h2>
     <ul>
@@ -251,11 +251,11 @@
     <p><button id="stock-go" disabled data-t="stockGo"></button></p>
     <p class="small" data-t="back"></p>
   </details>
-  <p class="small"><b>Clipper</b> by 3dSam (<a href="https://github.com/isod89" target="_blank" rel="noopener">isod89</a>), grown from <a href="https://github.com/isod89/sloop-fm1" target="_blank" rel="noopener">SLOOP</a> and based on <a href="https://github.com/hugelton/Felucca" target="_blank" rel="noopener">Felucca</a> by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>.
+  <p class="small"><b>NOCLIP</b>, based on Clipper by 3dSam (<a href="https://github.com/isod89" target="_blank" rel="noopener">isod89</a>), grown from <a href="https://github.com/isod89/sloop-fm1" target="_blank" rel="noopener">SLOOP</a> and based on <a href="https://github.com/hugelton/Felucca" target="_blank" rel="noopener">Felucca</a> by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>.
     FM6: msfa / Dexed (Apache-2.0). PHYS: DaisySP and Mutable Instruments Rings (MIT). Supersaw after Adam Szabo's JP-8000 analysis; ladder after Vadim Zavalishin; plate after Jon Dattorro. JUNO, VECTOR, FMX, WSEQ, MACRO, the filter models and TURNG are Clipper's own code after the ideas of the Roland Juno, the Prophet VS and Wavestation, the Korg opsix, Mutable Instruments Plaits, the MS-20, SEM and diode ladders, Music Thing Modular's Turing Machine, and SPICE / DICE after the Arturia MicroFreak; .scl is the Scala format.
     Hold OCT− alone while switching on for USB rescue.<br>
     Font: Terminus (Dimitar Toshkov Zhekov, SIL OFL 1.1).<br>
-    M-VAVE, FM-1 and the other product names above are trademarks of their respective owners; Clipper is not affiliated with them.<br>
+    M-VAVE, FM-1 and the other product names above are trademarks of their respective owners; NOCLIP is not affiliated with them.<br>
     <span data-t="license"></span> <a href="https://github.com/hugelton/Felucca" target="_blank" rel="noopener">github.com/hugelton/Felucca</a></p>
 </main>
 <script type="module">
@@ -264,8 +264,8 @@ const $ = (id) => document.getElementById(id);
 const TEXT = {
   ja: {
     kicker: "M-VAVE FM-1 のためのシンセサイザー・ファームウェア",
-    expTitle: "CLIPPER 1.3",
-    expText: "Clipper 1.3 は FM-1 本体でテスト済みです。インストール前にエディタでバックアップを取り、気づいたことを知らせてください。",
+    expTitle: "NOCLIP 1.0.0",
+    expText: "インストール前にエディタでバックアップを作成してください。実機での動作は未確認です。",
     tEng: "音源エンジン", tSnd: "音色、レベル調整済み", tHy: "フィルター・モデル", tMx: "チューニング＋自分の Scala 音階",
     intro: "FM-1 を USB で接続してください。（Chrome か Edge で使えます）",
     warn: "書き込み中は USB を抜かないでください。",
@@ -293,18 +293,18 @@ const TEXT = {
     license: "GPL-3.0、無保証。ソース:",
     stockTitle: "公式ファームウェアに戻す",
     stockHelp: "M-VAVE のサイトから公式の FM-1 ファームウェア（V16、または V15）をダウンロードし、中の FM-1.fwsc（変更していないもの）を選んでください。ファイルはこのブラウザの中で確認され、どこにも送られません。",
-    stockBackup: "公式ファームウェアは Clipper の音色・プリセット・ウェーブテーブルを開けません。先にエディタでバックアップを保存してください（Backup タブ）。Clipper を入れ直せば、エディタから復元できます。",
+    stockBackup: "公式ファームウェアは NOCLIP の音色・プリセット・ウェーブテーブルを開けません。先にエディタでバックアップを保存してください（Backup タブ）。NOCLIP を入れ直せば、エディタから復元できます。",
     stockEditor: "エディタを開いてバックアップする", stockSaved: "バックアップをパソコンに保存しました",
     stockFile: "公式の FM-1.fwsc", stockGo: "公式ファームウェアをインストール",
     stockValid: "公式ファームウェアを確認しました", stockBad: "公式ファームウェア（V16 / V15）ではありません: ",
-    stockConfirm: "FM-1 に公式ファームウェアをインストールします。Clipper の曲は公式ファームウェアでは開けません。バックアップは保存しましたか？",
-    stockFinish: "FM-1 は Clipper の書き込みモードです。先に「インストール」で Clipper の書き込みを終えてから、公式ファームウェアに戻してください。",
+    stockConfirm: "FM-1 に公式ファームウェアをインストールします。NOCLIP の曲は公式ファームウェアでは開けません。バックアップは保存しましたか？",
+    stockFinish: "FM-1 は NOCLIP の書き込みモードです。先に「インストール」で NOCLIP の書き込みを終えてから、公式ファームウェアに戻してください。",
     back: "M-VAVE のアップデーター M-UPGRADE（Downloads → PC Software）でも戻せます。FM-1 が見つからない場合は、MIDI を使う他のアプリとブラウザのタブを閉じてください。",
   },
   en: {
     kicker: "Synthesizer firmware for the M-VAVE FM-1",
-    expTitle: "CLIPPER 1.3",
-    expText: "Clipper 1.3 has been tested on the FM-1. Make a backup with the editor before installing, and please report what you find.",
+    expTitle: "NOCLIP 1.0.0",
+    expText: "Back up your data using the editor before installing. This build has not yet been verified on hardware.",
     tEng: "synthesis engines", tSnd: "sounds, level-matched", tHy: "filter models", tMx: "tunings + your own Scala scales",
     intro: "Connect the FM-1 by USB. (Works in Chrome or Edge.)",
     warn: "Do not unplug the USB cable while writing.",
@@ -332,18 +332,18 @@ const TEXT = {
     license: "GPL-3.0, no warranty. Source:",
     stockTitle: "Return to the official firmware",
     stockHelp: "Download the official FM-1 firmware (V16, or V15) from M-VAVE and select the FM-1.fwsc inside it, unmodified. The file is checked in this browser; it is not sent anywhere.",
-    stockBackup: "The official firmware cannot open Clipper's sounds, presets or wavetables. Save a backup with the editor first (the Backup tab); reinstall Clipper and restore it from the editor whenever you want them back.",
+    stockBackup: "The official firmware cannot open NOCLIP's sounds, presets or wavetables. Save a backup with the editor first (the Backup tab); reinstall NOCLIP and restore it from the editor whenever you want them back.",
     stockEditor: "Open the editor to back up", stockSaved: "I saved a backup on this computer",
     stockFile: "The official FM-1.fwsc", stockGo: "Install the official firmware",
     stockValid: "Official firmware verified", stockBad: "Not the official firmware (V16 / V15): ",
-    stockConfirm: "Install the official firmware on the FM-1? The official firmware cannot open Clipper's music. Did you save a backup?",
-    stockFinish: "The FM-1 is in Clipper's update mode. Press Install to finish the Clipper update first, then return to the official firmware.",
+    stockConfirm: "Install the official firmware on the FM-1? The official firmware cannot open NOCLIP's music. Did you save a backup?",
+    stockFinish: "The FM-1 is in NOCLIP's update mode. Press Install to finish the NOCLIP update first, then return to the official firmware.",
     back: "M-VAVE's own updater, M-UPGRADE (Downloads → PC Software), works too. If it does not find the FM-1, close every other app and browser tab that uses MIDI.",
   },
   fr: {
     kicker: "Firmware synthétiseur pour la M-VAVE FM-1",
-    expTitle: "CLIPPER 1.3",
-    expText: "Clipper 1.3 a été testé sur la FM-1. Fais une sauvegarde avec l'éditeur avant d'installer, et signale ce que tu trouves.",
+    expTitle: "NOCLIP 1.0.0",
+    expText: "Sauvegarde tes données avec l’éditeur avant l’installation. Cette version reste à vérifier sur le FM-1.",
     tEng: "moteurs de synthèse", tSnd: "sons, niveaux égalisés", tHy: "modèles de filtre", tMx: "accordages + tes gammes Scala",
     intro: "Branche la FM-1 en USB. (Fonctionne dans Chrome ou Edge.)",
     warn: "Ne débranche pas le câble USB pendant l'écriture.",
@@ -371,12 +371,12 @@ const TEXT = {
     license: "GPL-3.0, sans garantie. Source :",
     stockTitle: "Revenir au firmware officiel",
     stockHelp: "Télécharge le firmware officiel de la FM-1 (V16, ou V15) sur le site de M-VAVE et choisis le FM-1.fwsc qu'elle contient, sans le modifier. Le fichier est vérifié dans ce navigateur ; il n'est envoyé nulle part.",
-    stockBackup: "Le firmware officiel ne peut pas ouvrir les sons, les presets ni les tables d'ondes de Clipper. Fais d'abord une sauvegarde avec l'éditeur (onglet Backup) ; réinstalle Clipper et restaure-la depuis l'éditeur quand tu veux les retrouver.",
+    stockBackup: "Le firmware officiel ne peut pas ouvrir les sons, les presets ni les tables d'ondes de NOCLIP. Fais d'abord une sauvegarde avec l'éditeur (onglet Backup) ; réinstalle NOCLIP et restaure-la depuis l'éditeur quand tu veux les retrouver.",
     stockEditor: "Ouvrir l'éditeur pour sauvegarder", stockSaved: "J'ai enregistré une sauvegarde sur cet ordinateur",
     stockFile: "Le FM-1.fwsc officiel", stockGo: "Installer le firmware officiel",
     stockValid: "Firmware officiel vérifié", stockBad: "Ce n'est pas le firmware officiel (V16 / V15) : ",
-    stockConfirm: "Installer le firmware officiel sur la FM-1 ? Le firmware officiel ne peut pas ouvrir la musique de Clipper. As-tu fait une sauvegarde ?",
-    stockFinish: "La FM-1 est en mode mise à jour de Clipper. Appuie d'abord sur Installer pour terminer la mise à jour de Clipper, puis reviens au firmware officiel.",
+    stockConfirm: "Installer le firmware officiel sur la FM-1 ? Le firmware officiel ne peut pas ouvrir la musique de NOCLIP. As-tu fait une sauvegarde ?",
+    stockFinish: "La FM-1 est en mode mise à jour de NOCLIP. Appuie d'abord sur Installer pour terminer la mise à jour de NOCLIP, puis reviens au firmware officiel.",
     back: "L'outil de M-VAVE, M-UPGRADE (Downloads → PC Software), fonctionne aussi. S'il ne trouve pas la FM-1, ferme toutes les autres applis et onglets qui utilisent le MIDI.",
   },
 };
@@ -441,7 +441,7 @@ window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault
       if (h !== meta.sha256) { sayK("badpkg"); log(`sha256 ${h}, expected ${meta.sha256}`); return; }
     }
     image = logicalImage(pkg);
-    say(`Clipper ${meta.version}`);
+    say(`NOCLIP ${meta.version}`);
     lockAll(writing);
   } catch (e) { sayK("loadfail", e.message); }
 })();
@@ -504,7 +504,7 @@ $("stock-go").addEventListener("click", async () => {
     const ota = await up.find((id) => /^ota-/i.test(id.model));
     if (ota) {
       ota.link.close();
-      if (OUR_LOADER(ota.id)) sayK("stockFinish");    /* Clipper's loader: finish Clipper first (Install) */
+      if (OUR_LOADER(ota.id)) sayK("stockFinish");    /* NOCLIP's loader: finish NOCLIP first (Install) */
       else sayK((await up.resume(stock.image, step, { product: stock.product })) ? "done" : "stopped");
     } else {
       await up.install(stock.image, stock.product, step);

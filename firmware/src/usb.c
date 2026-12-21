@@ -291,7 +291,7 @@ static const uint8_t STR1[] = {42, 3, 'H', 0, 0xFC, 0, 'g', 0, 'e', 0, 'l', 0, '
 static const uint8_t STR2[] = {30, 3, 'F', 0, 'e', 0, 'l', 0, 'u', 0, 'c', 0, 'c', 0, 'a', 0, ' ', 0, 'U', 0, 'p', 0,
                                'd', 0, 'a', 0, 't', 0, 'e', 0};
 #else
-static const uint8_t STR2[] = {16, 3, 'C', 0, 'l', 0, 'i', 0, 'p', 0, 'p', 0, 'e', 0, 'r', 0};   /* Clipper: the MIDI port's name */
+static const uint8_t STR2[] = {14, 3, 'N', 0, 'O', 0, 'C', 0, 'L', 0, 'I', 0, 'P', 0};
 #endif
 
 #if FELUCCA_UAC_48K
