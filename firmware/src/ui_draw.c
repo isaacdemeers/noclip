@@ -184,7 +184,7 @@ UI_SMALL static void draw_head(void)
 #if CLIPPER_SYNTH
     char title[20];
     page_title(title, page_number);
-    sig = str_hash(sig, title);
+    sig = str_hash(sig, title) + master_bar * 65537u;
 #endif
     fmt_int(b, song.g[G_BPM]);
     int rolling = counter_update(&tempo_roll, 0, b, -1);
@@ -192,7 +192,7 @@ UI_SMALL static void draw_head(void)
         return;
     ui.head_sig = sig;
     cv_begin(240, H_HEAD, C_BLACK);
-    if (ui.msg_t) {
+    if (ui.msg_t && !master_bar) {
         cv_text(4, 1, &FONT_S, ui.msg, C_HI);
         cv_blit(0, Y_HEAD);
         return;
@@ -207,7 +207,7 @@ UI_SMALL static void draw_head(void)
         te_disc(21, 9, 4, rec == 2u ? TE_RED : C_GRAY);
 #if CLIPPER_SYNTH
     if (ui.menu || monitor_open || !ui.home) {
-        cv_text((240 - text_w(&FONT_S, title)) / 2, 1, &FONT_S, title, C_HI);
+        if (!master_bar) cv_text((240 - text_w(&FONT_S, title)) / 2, 1, &FONT_S, title, C_HI);
     } else
 #endif
     {
@@ -217,14 +217,14 @@ UI_SMALL static void draw_head(void)
             x += 14;
         }
         x = counter_text(x, 1, &FONT_S, b, ui.bpm_t ? C_WHITE : C_HI, &tempo_roll);   /* white while SELECT turns it */
-        if (song.octave) {
+        if (song.octave && !master_bar) {
             str_cpy(b, song.octave > 0 ? "+" : "", 4);
             fmt_int(b + str_len(b), song.octave);
             cv_text(x + 12, 1, &FONT_S, "OCT", C_GRAY);
             cv_text(x + 40, 1, &FONT_S, b, C_HI);
         }
         if (CLIPPER_SYNTH) {
-            if (TSEL->p[P_AHOLD])
+            if (!master_bar && TSEL->p[P_AHOLD])
                 cv_text(150, 1, &FONT_S, "HOLD", C_HI);
         } else if (FELUCCA_ICONS) {                       /* the selected track: tape + number */
             cv_icon(156, 2, ICON_TAPE, C_GRAY);
@@ -239,6 +239,7 @@ UI_SMALL static void draw_head(void)
             cv_text(158, 1, &FONT_S, b, C_HI);
         }
     }
+    if (master_bar) draw_master_bar();
     {   /* battery, 3 bars; USB when a host is there */
         int32_t lvl = batt_shown(), k;
         int32_t bx = 236 - 19;                          /* right edge (the CPU figure is in the console) */
@@ -334,7 +335,7 @@ UI_SMALL static void draw_column_base(uint32_t c, const char *label, const char 
     str_cpy(ui.col[c], key, sizeof ui.col[c]);
     cv_begin(55, Y_SEP_END - Y_LABEL, C_BLACK);         /* x 4..58: the rule at 59 stays */
     if (FELUCCA_ICONS && icon != ICON_NONE && l[0])
-        cv_icon(0, 1, icon, TE_COL[c & 3u]);            /* icon rows 1..10 = the label's cap height */
+        cv_icon(0, 1, icon, vc == C_DIM ? C_DIM : TE_COL[c & 3u]);            /* icon rows 1..10 = the label's cap height */
     cv_text(l[0] ? LABEL_X : 0, 0, &FONT_S, l, C_GRAY);
     x = counter_text(0, Y_VALUE - Y_LABEL, &FONT_S, v, vc, &columns[c]);
     cv_text(x + 3, Y_VALUE - Y_LABEL, &FONT_S, u, C_DIM);
@@ -1392,7 +1393,9 @@ UI_SMALL static void fader_column(uint32_t k, int32_t ratio, int count, int perc
     motion[k].page = page;
     motion[k].frame = ui.frame;
     motion[k].pos = pos;
-    uint16_t handle = ui.hot_t && ui.hot_col == k ? C_WHITE : TE_MID[k];
+    int muted = monitor_open && !monitor_enabled(k);
+    uint16_t fill = muted ? TE_G3 : TE_COL[k];
+    uint16_t handle = muted ? TE_G4 : ui.hot_t && ui.hot_col == k ? C_WHITE : TE_MID[k];
     if (continuous && pos == old && motion[k].handle == handle && !ui.force)
         return;
     motion[k].handle = handle;
@@ -1402,8 +1405,8 @@ UI_SMALL static void fader_column(uint32_t k, int32_t ratio, int count, int perc
          * same rounded outline at every level. */
         cv_rect(24, 8, 12, 108, TE_G2);
         int zero = bipolar ? 62 : !monitor_open && filter_side(cur_page(), k) > 0 ? 8 : 116;
-        if (pos < zero) cv_rect(24, pos, 12, zero - pos, TE_COL[k]);
-        if (pos > zero) cv_rect(24, zero, 12, pos - zero, TE_COL[k]);
+        if (pos < zero) cv_rect(24, pos, 12, zero - pos, fill);
+        if (pos > zero) cv_rect(24, zero, 12, pos - zero, fill);
         if (bipolar) cv_rect(22, zero, 16, 1, TE_G4);
         for (int edge = 0; edge < 2; edge++) {
             int inset = 2 - edge;
@@ -1447,7 +1450,8 @@ UI_SMALL static void draw_monitor(void)
     if (ui.force) {
         cv_begin(240, Y_GRAPH, C_BLACK);
         cv_rect(0, H_HEAD, 240, 1, C_LINE);
-        cv_rect(59, H_HEAD + 4, 1, Y_SEP_END - H_HEAD - 4, C_LINE);
+        for (int x = 59; x < 179; x += 60)
+            cv_rect(x, H_HEAD + 4, 1, Y_SEP_END - H_HEAD - 4, C_LINE);
         cv_blit(0, 0);
         lcd_fill(60 * MON_COUNT, Y_GRAPH, 240 - 60 * MON_COUNT, H_GRAPH, C_BLACK);
         lcd_fill(0, Y_GRAPH + H_GRAPH, 240, Y_FOOT - Y_GRAPH - H_GRAPH, C_BLACK);
@@ -1457,14 +1461,29 @@ UI_SMALL static void draw_monitor(void)
     for (uint32_t ch = 0; ch < MON_COUNT; ch++) {
         char value[8];
         fmt_int(value, monitor_pct[ch]);
-        draw_column(ch, ch ? "USB" : "SYNTH", value, "%", VAL(ch), -1, ch ? ICON_MIDI : ICON_WAVE);
+        draw_column(ch, ch ? "USB" : "SYNTH", value, "%", monitor_enabled(ch) ? VAL(ch) : C_DIM, -1, ch ? ICON_MIDI : ICON_WAVE);
         fader_column(ch, monitor_pct[ch] * 10, 100, 1, 0);
     }
+    static const char *const sources[] = {"SYNTH", "USB", "BOTH"};
+    static const param_desc_t source = PE("SRC", sources, MON_SYNTH);
+    char pos[] = "1/3";
+    pos[0] += monitor_source;
+    draw_column(2, source.label, pos, "", VAL(2), -1, ICON_MIX);
+    draw_choices(2, &source, monitor_source, MON_BOTH + 1);
 }
 #endif
 
+static uint32_t master_since;
+static void master_changed(uint32_t value)
+{
+    master_since = fm1_ms;
+    master_bar = value + 1;
+}
+
 UI_SMALL static void ui_draw(void)
 {
+    if (master_bar && fm1_ms - master_since >= 1000u)
+        master_bar = 0;
     uint8_t shift = fm1_in.shift;
     if (shift != cv_shift) {
         cv_shift = shift;

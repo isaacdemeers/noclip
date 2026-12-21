@@ -645,12 +645,13 @@ UI_SMALL static void tiles_draw(const tile_t *tl, uint32_t *cache)
 UI_SMALL static void layer_title(const char *name, const char *sub, uint16_t col, uint32_t *cache)
 {
     uint32_t locked = ly_lock != LY_PLAY;
-    uint32_t sig = studio_hash(studio_hash(col, name), sub) + (ui.msg_t ? studio_hash(3u, ui.msg) : 0u) + locked * 7919u;
+    uint32_t sig = studio_hash(studio_hash(col, name), sub) + (ui.msg_t ? studio_hash(3u, ui.msg) : 0u) + locked * 7919u + master_bar * 65537u;
     if (!ui.force && sig == *cache)
         return;
     *cache = sig;
     cv_begin(240, 40, C_BLACK);
-    cv_text(4, 2, &FONT_L, name, col);
+    if (master_bar) draw_master_bar();
+    else cv_text(4, 2, &FONT_L, name, col);
     cv_text(4 + text_w(&FONT_L, name) + 10, 18, &FONT_S, ui.msg_t ? ui.msg : sub, ui.msg_t ? C_WHITE : TE_G3);
     if (locked) {                                         /* locked open (HOME): any button lets it go */
         int32_t w = (int32_t)text_w(&FONT_S, "LOCK") + 8;
@@ -1011,7 +1012,7 @@ UI_SMALL static void hold_screen_draw(void)
     static uint32_t cache;
     uint32_t span = ui.hold_kind == 1u ? HOLD_CLEAR_MS : HOLD_SAVE_MS, el = fm1_ms - ui.hold_t0;
     int32_t ratio = el >= span ? 1000 : (int32_t)(el * 1000u / span);
-    uint32_t sig = ui.hold_kind * 7u + (uint32_t)ratio / 20u + ui.hold_trk * 131u;
+    uint32_t sig = ui.hold_kind * 7u + (uint32_t)ratio / 20u + ui.hold_trk * 131u + master_bar * 65537u;
     char b[24];
     if (!layer_shown) {
         lcd_fill(0, 0, 240, 240, C_BLACK);
@@ -1021,6 +1022,9 @@ UI_SMALL static void hold_screen_draw(void)
     if (sig == cache && !ui.force)
         return;
     cache = sig;
+    cv_begin(240, H_HEAD, C_BLACK);
+    if (master_bar) draw_master_bar();
+    cv_blit(0, 0);
     cv_begin(240, 124, C_BLACK);
     cv_text(120 - text_w(&FONT_L, ui.hold_kind == 1u ? "clear" : "save") / 2, 4, &FONT_L,
             ui.hold_kind == 1u ? "clear" : "save", ui.hold_kind == 1u ? TE_RED : C_WHITE);

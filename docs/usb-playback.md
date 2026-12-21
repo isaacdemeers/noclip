@@ -28,7 +28,9 @@ pour éviter de renvoyer le son de l’ordinateur vers sa propre entrée.
 Les niveaux SYNTH et USB sont définis dans [monitor.h](../firmware/src/monitor.h).
 Chaque valeur de 0 à 100 est convertie en gain Q12, avec 4096 pour 100 %.
 Le gain suit une rampe de 128 trames pour une variation de pleine échelle.
-Les deux niveaux reviennent à 100 % au démarrage.
+Les deux niveaux reviennent à 100 % au démarrage. K3 sélectionne SYNTH
+(par défaut), USB ou BOTH. Pour une source inactive, `monitor_target` renvoie
+zéro sans écraser le niveau. La lecture du tampon continue pendant la coupure.
 
 Dans `audio.c`, la capture USB précède `monitor_synth` et `play_mix`.
 Le premier atténue le synthé local. Le deuxième additionne le signal USB

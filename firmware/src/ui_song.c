@@ -26,7 +26,7 @@ UI_SMALL static void song_screen_draw(void)
     static uint32_t previous;
     uint32_t sig = song_cursor + 17u * arrangement_enabled + 37u * song.playing +
                    71u * arrangement_clock.index + 127u * arrangement_clock.bar +
-                   257u * arrangement.count + 509u * song.g[G_BPM];
+                   257u * arrangement.count + 509u * song.g[G_BPM] + master_bar * 65537u;
     char b[30];
     for (i = 0; i < arrangement.count; i++)
         sig = sig * 31u + arrangement.entry[i].scene + 7u * arrangement.entry[i].bars;
@@ -42,6 +42,7 @@ UI_SMALL static void song_screen_draw(void)
     cv_text(236 - 24, 4, &FONT_S, "bpm", RGB(118, 118, 126));
     cv_text(236 - text_w(&FONT_S, song.playing ? "playing" : "stopped"), 20, &FONT_S,
             song.playing ? "playing" : "stopped", song.playing ? TE_COL[1] : RGB(118, 118, 126));
+    if (master_bar) draw_master_bar();
     cv_rect(0, 39, 240, 1, RGB(26, 26, 30));
     cv_blit(0, 0);
     for (i = 0; i < 5u; i++) {

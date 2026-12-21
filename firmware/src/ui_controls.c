@@ -157,7 +157,7 @@ UI_SMALL static void draw_choices(uint32_t k, const param_desc_t *d, int v, int 
 static const char *control_name(uint32_t k)
 {
     if (ui.menu) return menu_caption(k);
-    if (monitor_open) return k ? "USB VOLUME" : "SYNTH VOLUME";
+    if (monitor_open) return k == 2 ? "AUDIO SOURCE" : k ? "USB VOLUME" : "SYNTH VOLUME";
     const char *label = ui.big_l[k];
     const page_t *pg = cur_page();
     if (!ui.home) {
@@ -193,7 +193,6 @@ static const char *control_name(uint32_t k)
             static const char *const names[] = {"PROGRAM CHANGE","CONTROLLER OUTPUT","BREATH CONTROL",""};
             return names[k];
         }
-        if (str_eq(pg->title, "DISPLAY")) return k ? "SLIDER / LIST EASING" : "ROLLING NUMBERS";
         if (str_eq(pg->title, "MOD")) {
             static const char *const names[] = {"VELOCITY TO FILTER","MOD WHEEL DESTINATION","AFTERTOUCH DESTINATION",""};
             return names[k];

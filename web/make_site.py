@@ -34,6 +34,21 @@ HERE = Path(__file__).resolve().parent
 ONLINE = "http://127.0.0.1:8767/"               # (the offline editor's links)
 
 
+def embed_type(html):
+    """Keep both pages and the exported editor self-contained, including font licences."""
+    folder = HERE / "fonts"
+    css = (folder / "type.css").read_text(encoding="utf-8")
+    for name in ("inter-latin.woff2", "dm-mono-latin.woff2"):
+        data = base64.b64encode((folder / name).read_bytes()).decode("ascii")
+        css = css.replace(f'url("{name}")', f'url("data:font/woff2;base64,{data}")')
+    for name in ("Inter-OFL.txt", "DMMono-OFL.txt"):
+        css += "\n/* " + (folder / name).read_text(encoding="utf-8") + " */"
+    marker = '<link rel="stylesheet" href="fonts/type.css">'
+    if html.count(marker) != 1:
+        raise ValueError("Missing or repeated typography stylesheet")
+    return html.replace(marker, "<style>" + css + "</style>")
+
+
 def offline_editor(html):
     """editor.html as one file for the disk: the icon font inlined, the download link out, the relative links online"""
     font = base64.b64encode((HERE / "fukiai.ttf").read_bytes()).decode()
@@ -111,7 +126,7 @@ def main(pkg, version, out):
         raise SystemExit(f"{pkg}: identity {product!r} is not a Felucca package (FM-1_9xx)")
     if b"FELUCCA-LOADER-1" not in raw:              # marker of firmware/loader
         raise SystemExit(f"{pkg}: no Felucca update loader in it")
-    html = (HERE / "index_pkg.html").read_text(encoding="utf-8")
+    html = embed_type((HERE / "index_pkg.html").read_text(encoding="utf-8"))
     lib = strip_module((HERE / "fm1pkg.js").read_text(encoding="utf-8")) + "\n" + \
         strip_module((HERE / "fm1ota.js").read_text(encoding="utf-8"))
     name = f"noclip-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
@@ -143,7 +158,7 @@ def main(pkg, version, out):
     for old in list(fw.glob("felucca-*.fwsc")) + list(fw.glob("sloop-*.fwsc")) + list(fw.glob("noclip-*.fwsc")):   # one package: the current one
         old.unlink()
     shutil.copy(pkg, fw / name)
-    ed_html = (HERE / "editor.html").read_text(encoding="utf-8")
+    ed_html = embed_type((HERE / "editor.html").read_text(encoding="utf-8"))
     ed_html = ed_html.replace("<!--LOGO-->", brand)
     dl = f'download="noclip-editor-{re.sub(r"[^A-Za-z0-9.-]", "-", version)}.html"'
     if ed_html.count('download="noclip-editor.html"') != 1 or html.count('download="noclip-editor.html"') != 1:

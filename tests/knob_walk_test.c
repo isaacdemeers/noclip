@@ -115,6 +115,18 @@ static void turn(uint32_t kn, int32_t d, const char *where)
     }
 }
 
+static void check_master(const char *where)
+{
+    master_changed(64);
+    ui_draw();
+    if (screen[9*240+110] != swap16(C_HI) || screen[7*240+120] != swap16(C_BLACK) || screen[9*240+150] != swap16(TE_G3))
+        check(0, where);
+    fm1_ms += 1000;
+    ui_draw();
+    if (master_bar || (screen[9*240+110] == swap16(C_HI) && screen[9*240+150] == swap16(TE_G3)))
+        check(0, where);
+}
+
 int main(int argc, char **argv)
 {
     uint32_t i, pg, kn, t, rec;
@@ -140,23 +152,33 @@ int main(int argc, char **argv)
     go_home(); ui.force = 1; frame();
     {
         ppm("noclip-home");
+        check_master("HOME");
         press(B_HOME); frames(48); release(B_HOME); frame();
-        check(ui.menu == 1 && str_eq(page_number,"1/6"), "hold HOME opens SCREEN");
+        check(ui.menu == 1 && str_eq(page_number,"1/7"), "hold HOME opens SCREEN");
+        check_master("settings");
         uint32_t original_zoom = settings.zoom;
         int octave = song.octave;
         tap(B_OCTUP); tap(B_OCTDN);
         check(ui.menu == 1 && !ui.menu_sel && song.octave == octave && settings.zoom == original_zoom,
               "octave keys do not navigate or edit settings");
+        encs[enc_of(EN_K1)] = 1; frame();
+        check(settings.palette == NPALETTES - 1, "COLOR stops at MONO");
+        for (i = 0; i < NPALETTES; i++) { encs[enc_of(EN_K1)] = -1; frame(); }
+        check(!settings.palette, "COLOR stops at GREEN");
+        fm1_in.shift = 1; encs[enc_of(EN_K1)] = -1; frame(); fm1_in.shift = 0;
+        check(settings.palette == 4, "COLOR resets to MONO");
         encs[enc_of(EN_K2)] = 1; frame();
         check(settings.zoom && ui.hot_col == 1 && ui.hot_t, "settings follow the column knobs");
         encs[enc_of(EN_K2)] = original_zoom ? 1 : -1; frame(); frames(62);
         for (int section = 0; section < MS_COUNT; section++) {
             if (section) { encs[enc_of(EN_SELECT)] = 1; frame(); }
-            char name[32], number[] = "1/6";
+            char name[32], number[] = "1/7";
             number[0] += section;
             check(mi_sec(ui.menu_sel) == section && str_eq(page_number, number), MS_NAME[section]);
             snprintf(name,sizeof name,"ux5-%d",section); ppm(name);
         }
+        encs[enc_of(EN_SELECT)] = -1; frame();
+        check(mi_sec(ui.menu_sel) == MS_SYSTEM, "DISPLAY follows SYS");
         if (getenv("NOCLIP_GO_PREVIEW")) {
             for (int n = 0; n < 96; n++) {
                 char path[32];
@@ -174,6 +196,7 @@ int main(int argc, char **argv)
         check(!ui.arm, "reverse cancels CAL");
         encs[enc_of(EN_K3)] = 1; frame();
         check(ui.menu == 2, "K3 opens ABOUT");
+        check_master("ABOUT");
         tap(B_OCTDN); check(ui.menu == 2, "OCT- leaves ABOUT alone");
         encs[enc_of(EN_SELECT)] = -1; frame();
         check(ui.menu == 1 && ui.menu_sel == MI_ABOUT, "SELECT returns from ABOUT");
@@ -188,12 +211,15 @@ int main(int argc, char **argv)
         check(!ui.menu && ui.home, "tap HOME closes ABOUT");
         check(!counter_off, "rolling numbers default ON");
         open_family(FAM_GLO);
-        for (i = 0; i < NPAGES && !str_eq(cur_page()->title, "DISPLAY"); i++)
-            page_walk(1);
-        frame();
-        check(str_eq(cur_page()->title, "DISPLAY"), "GLO DISPLAY reachable");
+        for (i = 0; i < NPAGES; i++)
+            if (PAGES[i].fam == FAM_GLO && str_eq(PAGES[i].title, "DISPLAY")) break;
+        check(i == NPAGES, "DISPLAY removed from GLO");
+        shortcut_open(page_first(FAM_SAVE) + 2); frame();
+        check(cur_page()->fam == FAM_SAVE && shortcut_target() == page_first(FAM_SAVE)+2, "SAVE shortcut keeps old ID");
+        shortcut_open(page_first(FAM_SAVE) + 1); frame();
+        check(ui.menu && mi_sec(ui.menu_sel) == MS_DISPLAY, "old DISPLAY shortcut opens HOME settings");
         encs[enc_of(EN_K1)] = -1; frame();
-        check(counter_off && settings_later, "ROLL OFF requests settings save");
+        check(counter_off, "ROLL OFF");
         check(screen[(Y_GRAPH + 25)*240 + 5] == swap16(TE_COL[0]), "selector eases from ON toward OFF");
         frames(10);
         check(screen[(Y_GRAPH + 9)*240 + 5] == swap16(TE_COL[0]) &&
@@ -208,12 +234,13 @@ int main(int argc, char **argv)
         fm1_in.shift = 1; encs[enc_of(EN_K2)] = -1; frame();
         check(ease_speed == 2, "EASE reset to NORM");
         fm1_in.reserved_notes = 8; frames(47);
-        check(shortcuts[0] == ui.page+1 && settings_later, "hold saves DISPLAY");
+        check(shortcuts[0] == SCUT_MENU + MI_EASE && settings_later, "hold saves DISPLAY");
         fm1_in.reserved_notes = 0; frame();
-        go_home(); frame();
+        menu_close(); frame();
         fm1_in.reserved_notes = 8; frames(3);
         fm1_in.shift = 0; fm1_in.reserved_notes = 0; frame();
-        check(!ui.home && str_eq(cur_page()->title, "DISPLAY"), "tap recalls DISPLAY after Shift release");
+        check(ui.menu && mi_sec(ui.menu_sel) == MS_DISPLAY, "tap recalls DISPLAY after Shift release");
+        menu_close(); frame();
         monitor_open = 1; fm1_in.shift = 2; fm1_in.reserved_notes = 8; frames(48);
         check(monitor_open && shortcuts[0] == SCUT_MIX, "hold overwrites without recall");
         fm1_in.reserved_notes = 0; frame();
@@ -239,9 +266,10 @@ int main(int argc, char **argv)
         ui.frame++;
         counter_update(&demo, 1, "11", 52);
         check(!demo.phase && demo.gauge > 0 && demo.gauge < 52, "ROLL OFF keeps gauge easing");
+        shortcut_open(SCUT_MENU + MI_ROLL); frame();
         encs[enc_of(EN_K1)] = 1; frame();
         check(!counter_off, "ROLL ON restores rolling numbers");
-        go_home(); frame();
+        tap(B_HOME); frame();
         int16_t *macro;
         const param_desc_t *md = home_param(0, &macro);
         int original = *macro;
@@ -277,7 +305,7 @@ int main(int argc, char **argv)
         }
         go_home(); frame();
         open_family(FAM_GLO);
-        page_walk(-(int32_t)NPAGES); /* GLO remembers the DISPLAY page. */
+        page_walk(-(int32_t)NPAGES);
         for (i = 0; i < NELEM(PAGES) && !str_eq(cur_page()->title, "MASTER"); i++)
             page_walk(1);
         frame();
@@ -498,11 +526,26 @@ int main(int argc, char **argv)
               "mixer K1 sends CC102 scaled from 75 percent");
         usb.config = 0;
         check(monitor_pct[0] == 75 && monitor_pct[1] == 100, "independent synth volume");
+        check_master("mixer");
+        encs[enc_of(EN_K2)] = -40; frame();
+        check(monitor_source == MON_SYNTH && monitor_pct[1] == 100 &&
+              screen[140*240+90] == swap16(TE_G3), "USB greyed and locked at startup");
+        ppm("mixer-synth");
+        encs[enc_of(EN_K3)] = 1; frame();
+        encs[enc_of(EN_K1)] = 10; frame();
+        check(monitor_source == MON_USB && monitor_pct[0] == 75 &&
+              screen[140*240+30] == swap16(TE_G3), "USB only preserves inactive synth");
+        fm1_in.shift = 1; encs[enc_of(EN_K3)] = 1; frame(); fm1_in.shift = 0;
+        check(monitor_source == MON_SYNTH, "Shift K3 restores synth monitoring");
+        encs[enc_of(EN_K3)] = 2; frame();
+        check(monitor_source == MON_BOTH, "K3 enables both sources");
         encs[enc_of(EN_K2)] = -40; frame();
         check(monitor_pct[1] == 60 && screen[(Y_GRAPH + 26) * 240 + 90] == swap16(C_WHITE),
               "USB gain immediate while slider eases");
         for (int n = 0; n < 12; n++) frame();
         ppm("mixer");
+        master_changed(80); ui_draw(); ppm("mixer-master");
+        fm1_ms += 1000; ui_draw();
         check(screen[(Y_FOOT + 2)*240 + 6] == swap16(TE_COL[0]), "mixer footer shows sequenced notes");
         song.playing = 1;
         TSEL->seq_idx = 1;
@@ -624,6 +667,7 @@ int main(int argc, char **argv)
                 if (rec && !rec_wait)
                     continue;                     /* (the song page: no arm) */
                 snprintf(where, sizeof where, "%s%s %s", rec ? "REC READY over " : "", name, t ? "(drums)" : "(synth)");
+                if (!t && (pg == NPAGES || !page_hidden(pg))) check_master(where);
                 for (kn = 0; kn < NE; kn++) {     /* the roles, SELECT .. KNOB 4 (MASTER: a pot, main.c) */
                     uint32_t r = kn;
                     if (pg < NPAGES && !rec && r >= EN_K1 && PAGES[pg].scope == SC_GLOBAL &&

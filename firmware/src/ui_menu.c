@@ -15,10 +15,11 @@
 #endif
 #if CLIPPER_SYNTH                                  /* Clipper 0.4: MPE (MIDI: OFF or the member channels' bend range) */
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
-       MI_MPE, MI_CPU1, MI_PANEL, MI_ABOUT, MI_COUNT };
+       MI_MPE, MI_CPU1, MI_PANEL, MI_ABOUT, MI_ROLL, MI_EASE, MI_COUNT };
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
                                               "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT (USB)",
-                                              "MPE (CH 2-16)", "2ND CORE", "HARDWARE CALIBRATION", "ABOUT"};
+                                              "MPE (CH 2-16)", "2ND CORE", "HARDWARE CALIBRATION", "ABOUT",
+                                              "ROLLING NUMBERS", "SLIDER / LIST EASING"};
 #else
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
        MI_CPU1, MI_PANEL, MI_ABOUT, MI_COUNT };
@@ -26,10 +27,16 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LI
                                               "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT (USB)",
                                               "2ND CORE", "HARDWARE CALIBRATION", "ABOUT"};
 #endif
-/* (1.0, after SLOOP 2.7.1) SEQ: STEP ADVANCE */
+/* Append DISPLAY to preserve all saved HOME shortcut IDs. */
+#if CLIPPER_SYNTH
+enum { MS_SCREEN, MS_LIGHTS, MS_AUDIO, MS_SEQ, MS_MIDI, MS_SYSTEM, MS_DISPLAY, MS_COUNT };
+static const char *const MS_NAME[MS_COUNT] = {"SCREEN", "LIGHTS", "AUDIO", "SEQ", "MIDI", "SYS", "DISPLAY"};
+static const uint8_t MS_FIRST[MS_COUNT + 1] = {MI_COLOR, MI_LIGHTS, MI_LOWCUT, MI_ADV, MI_CLKOUT, MI_CPU1, MI_ROLL, MI_COUNT};
+#else
 enum { MS_SCREEN, MS_LIGHTS, MS_AUDIO, MS_SEQ, MS_MIDI, MS_SYSTEM, MS_COUNT };
-static const char *const MS_NAME[MS_COUNT] = {"SCREEN", "LIGHTS", "AUDIO", "SEQ", "MIDI", "SYS"};   /* (AUDIO: and USB) */
-static const uint8_t MS_FIRST[MS_COUNT + 1] = {MI_COLOR, MI_LIGHTS, MI_LOWCUT, MI_ADV, MI_CLKOUT, MI_CPU1, MI_COUNT};   /* rows of each */
+static const char *const MS_NAME[MS_COUNT] = {"SCREEN", "LIGHTS", "AUDIO", "SEQ", "MIDI", "SYS"};
+static const uint8_t MS_FIRST[MS_COUNT + 1] = {MI_COLOR, MI_LIGHTS, MI_LOWCUT, MI_ADV, MI_CLKOUT, MI_CPU1, MI_COUNT};
+#endif
 UI_SMALL static int mi_cpu1_have(void)                      /* the second core is running (cpu1.c; the host tests have none) */
 {
 #if FELUCCA_CPU1
@@ -58,6 +65,7 @@ UI_SMALL static uint32_t mi_sec(uint32_t i)                 /* the section of it
 UI_SMALL static uint32_t mi_row(uint32_t i) { return i - MS_FIRST[mi_sec(i)]; }   /* its row: KNOB 1 + row sets it */
 
 #if CLIPPER_SYNTH
+static const char *const N_EASE[] = {"OFF", "SLOW", "NORM", "FAST"};
 static const char *const MENU_COLORS[] = {"GREEN", "AMBER", "CYAN", "RED", "MONO"};
 static const char *const MENU_KEYS[] = {"OFF", "C KEYS", "WHITE", "ALL"};
 static const char *const MENU_USB[] = {"MASTER", "FULL"};
@@ -78,7 +86,9 @@ static const param_desc_t MENU_ITEMS[MI_COUNT] = {
     [MI_MPE]    = PE("MPE", MPE_NAME, 0),
     [MI_CPU1]   = PE("CPU", N_ONOFF, 1),
     [MI_PANEL]  = PE("CAL", N_GO, 0),
-    [MI_ABOUT]  = PE("ABOUT", N_GO, 0)
+    [MI_ABOUT]  = PE("ABOUT", N_GO, 0),
+    [MI_ROLL]   = PE("ROLL", N_ONOFF, 1),
+    [MI_EASE]   = PE("EASE", N_EASE, 2)
 };
 
 static void menu_title(char *title, char *number)
@@ -99,6 +109,8 @@ static const char *menu_caption(uint32_t k)
 static int menu_value(uint32_t i)
 {
     switch (i) {
+    case MI_ROLL: return !counter_off;
+    case MI_EASE: return ease_speed;
     case MI_COLOR: return settings.palette;
     case MI_ZOOM: return settings.zoom;
     case MI_ACCEL: return !knob_accel_off;
@@ -323,8 +335,22 @@ UI_SMALL static void mi_set(uint32_t i, int32_t s)
     int reset = 0;
 #endif
     switch (i) {
-    case MI_COLOR:                                     /* both ways round; OCT+ the next */
-        settings.palette = reset ? 4u : (settings.palette + (s < 0 ? NPALETTES - 1u : 1u)) % NPALETTES;
+#if CLIPPER_SYNTH
+    case MI_ROLL:
+        counter_off = s < 0;
+        panel_cc(k, !counter_off, 0, 1);
+        break;
+    case MI_EASE:
+        ease_speed = reset ? MENU_ITEMS[i].def : clamp((int)ease_speed + s, 0, MENU_ITEMS[i].max);
+        panel_cc(k, ease_speed, 0, MENU_ITEMS[i].max);
+        break;
+#endif
+    case MI_COLOR:
+#if CLIPPER_SYNTH
+        settings.palette = reset ? MENU_ITEMS[i].def : clamp((int)settings.palette + (s < 0 ? -1 : 1), 0, NPALETTES - 1);
+#else
+        settings.palette = (settings.palette + (s < 0 ? NPALETTES - 1u : 1u)) % NPALETTES;
+#endif
         palette_set(settings.palette);
         panel_cc(k, settings.palette, 0, NPALETTES - 1);
         break;

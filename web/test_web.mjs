@@ -1454,7 +1454,12 @@ function editorTabs() {
     });
     ok(match && /TE_COL\[4\] = TE_SHADES\(3\)/.test(te) && te.includes(shades.map(n => n+"(n)").join(", ")),
       "editor: ... the same four as the firmware's TE_COL");
-    ok(/SLOOP-FONT\*\/url\(data:font\/ttf;base64,[A-Za-z0-9+\/=]{20000,}\)/.test(html), "editor: the device's Terminus font inlined (tools/gen_webfont.py)");
+    const type = readFileSync(join(HERE, "fonts/type.css"), "utf8");
+    const installer = readFileSync(join(HERE, "index_pkg.html"), "utf8");
+    ok([html, installer].every(page => page.includes('href="fonts/type.css"')) &&
+       ["inter-latin.woff2", "dm-mono-latin.woff2"].every(name =>
+         type.includes(name) && readFileSync(join(HERE, "fonts", name)).toString("ascii", 0, 4) === "wOF2"),
+       "editor and installer share local Inter and DM Mono fonts");
   }
 }
 

@@ -7,95 +7,177 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--PWA--><link rel="manifest" href="../noclip.webmanifest"><meta name="theme-color" content="#000000"><link rel="icon" href="../icon-192.png"><!--/PWA-->
 <title>NOCLIP installer</title>
+<link rel="stylesheet" href="fonts/type.css">
 <style>
-  :root { --bg: #000; --fg: #f2f2f2; --dim: #8a8a92; --tile: #16161a; --line: #2a2a30;
-          --blue: #00d4ff; --green: #00f89c; --yellow: #ffc410; --orange: #ff3830; --red: #ff2c34; }
-  :root[data-theme="light"] { --bg: #f4f4f2; --fg: #111; --dim: #666; --tile: #e6e6e2; --line: #d0d0cc; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg);
-         font: 15px/1.6 "Helvetica Neue", -apple-system, BlinkMacSystemFont, Arial, sans-serif; }
-  main { max-width: 560px; margin: 0 auto; padding: 32px 16px 48px; }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .logo svg { display: block; width: 220px; height: auto; }
-  .logo rect:first-child { fill: transparent; }
-  .lang { font-size: 12px; color: var(--dim); cursor: pointer; text-decoration: underline; background: none;
-          border: 0; padding: 0; text-transform: lowercase; }
-  .strip { display: flex; height: 4px; margin: 20px 0 24px; }
-  .strip i { flex: 1; } .strip i:nth-child(1) { background: var(--blue); } .strip i:nth-child(2) { background: var(--green); }
-  .strip i:nth-child(3) { background: var(--yellow); } .strip i:nth-child(4) { background: var(--orange); }
-  h1 { font-size: 13px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; }
-  .lead { font-size: 20px; line-height: 1.35; margin: 0 0 24px; }
-  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 28px; }
-  .tile { background: var(--tile); padding: 10px 10px 12px; border-top: 3px solid var(--c); min-height: 92px; }
-  .tile b { display: block; font-size: 22px; font-weight: 600; color: var(--c); line-height: 1.1; }
-  .tile span { display: block; font-size: 12px; color: var(--dim); text-transform: lowercase; margin-top: 4px; }
-  p { margin: 0 0 14px; }
-  button#go { font: 600 15px/1 inherit; font-family: inherit; background: var(--orange); color: #000; border: 0;
-              padding: 16px 0; width: 100%; cursor: pointer; letter-spacing: .08em; text-transform: uppercase; }
-  button#go:disabled { background: var(--tile); color: var(--dim); cursor: default; }
-  #status { margin-top: 14px; min-height: 1.6em; font-variant-numeric: tabular-nums; }
-  .small { color: var(--dim); font-size: 12.5px; }
-  .exp { border: 1px solid var(--yellow); border-left: 4px solid var(--yellow); padding: 12px 16px; margin: 0 0 24px; }
-  .exp b { color: var(--yellow); letter-spacing: 0.08em; display: block; margin-bottom: 6px; }
-  .exp p { margin: 0; line-height: 1.45; }
-  .small a, a { color: inherit; }
-  progress { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; margin-top: 16px; border: 0; background: var(--tile); }
-  progress::-webkit-progress-bar { background: var(--tile); }
-  progress::-webkit-progress-value { background: var(--orange); }
-  progress::-moz-progress-bar { background: var(--orange); }
-  pre { color: var(--dim); font-size: 11px; white-space: pre-wrap; margin-top: 12px; max-height: 160px; overflow: auto; }
-  hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0 18px; }
-  .ed { display: inline-block; margin: 8px 0 0; padding: 10px 14px; background: var(--tile); text-decoration: none; }
-  details { margin: 22px 0 0; } summary { cursor: pointer; font-weight: 600; }
-  button#stock-go { font: 600 14px/1 inherit; font-family: inherit; background: var(--tile); color: var(--fg); border: 1px solid var(--line);
-                    padding: 12px 16px; cursor: pointer; }
-  button#stock-go:disabled { color: var(--dim); cursor: default; }
-  h2 { font-size: 13px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin: 32px 0 10px; }
-  .about ul { margin: 0; padding-left: 18px; } .about li { margin: 0 0 6px; }
-  .engines { margin: 0; display: grid; gap: 2px; }
-  .engines div { display: grid; grid-template-columns: 84px 1fr; gap: 12px; padding: 8px 10px; background: var(--tile); }
-  .engines div:first-child { border-left: 3px solid var(--orange); }
-  .engines dt { font-weight: 600; letter-spacing: .04em; }
-  .engines dd { margin: 0; color: var(--fg); font-size: 14px; }
-  [data-l][hidden] { display: none; }
-  @media (max-width: 420px) { .tiles { grid-template-columns: repeat(2, 1fr); } .logo svg { width: 170px; }
-    .engines div { grid-template-columns: 1fr; gap: 2px; } }
+  :root {
+    color-scheme: dark;
+    --green: #00f89c; --yellow: #ffc410; --orange: #ff5149; --blue: #00d4ff;
+    --text: #f3f5f6; --muted: #a4acb5; --line: #ffffff21;
+
+  }
+  * { box-sizing: border-box }
+  [hidden], :empty:is(#status, #log) { display:none !important }
+  body { margin:0; background:#050607; color:var(--text); font:16px/1.65 var(--sans); }
+  main { width:min(940px, 91%); margin:auto; padding-bottom:60px }
+  button, input, select { font:inherit; color:inherit; accent-color:var(--green) }
+  button, summary, select { cursor:pointer }
+  button { border:0; background:none; padding:0 }
+  a { color:inherit; text-underline-offset:4px; text-decoration-color:#78838c }
+  a:hover, summary:hover, .lang:hover { color:var(--green) }
+  :focus-visible { outline:2px solid var(--blue); outline-offset:5px }
+  svg { display:block }
+  .icon { width:20px; height:20px; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; fill:none; flex:none }
+  .top, .device, .tools, .tools a, .lang, .panel, .actions, .links, .version { display:flex; align-items:center }
+  .top { justify-content:space-between; height:82px; font:13px var(--mono); letter-spacing:.06em }
+  .device, .tools a, .lang { gap:10px }
+  .device { color:#c2c7cb }
+  .device svg { width:30px; height:24px }
+  .tools { gap:24px }
+  .tools a, .lang, .links a { text-decoration:none }
+  .lang { color:var(--muted); font:inherit; background:none; border:none; padding:5px 0 }
+  .lang option { background:#151719 }
+  .tools a { border:1px solid var(--line); padding:10px 15px; border-radius:9px; background:#ffffff06 }
+  .tools a:hover { border-color:#00f89c66 }
+  .tools a svg, .links svg { width:16px; height:16px }
+  .hero { position:relative; isolation:isolate; text-align:center; padding:36px 0 0 }
+  .wave { position:absolute; z-index:-1; width:100vw; left:50%; transform:translateX(-50%); top:-38px; height:260px; overflow:hidden; pointer-events:none; mask-image:linear-gradient(90deg,#000,transparent 37%,transparent 63%,#000) }
+  .wave svg { width:100%; height:100% }
+  .wave::before, .panel::before { content:""; position:absolute; inset:0; pointer-events:none; filter:blur(40px); z-index:-1 }
+  .wave::before { background:radial-gradient(ellipse at 4% 55%,#00f89c28,transparent 37%),radial-gradient(ellipse at 96% 50%,#00d4ff2b,transparent 38%) }
+  h1 { width:min(300px,70%); margin:0 auto 28px }
+  h1 svg { width:100%; height:auto }
+  .backup { margin:0; color:#c4c9cf; font-size:15px }
+  .backup a { text-decoration:none }
+  .backup a:hover { text-decoration:underline }
+  .tiles { display:grid; grid-template-columns:repeat(4,1fr); margin:52px 0 46px; text-align:center }
+  .tile { display:grid; gap:11px; justify-items:center; align-content:start; padding:0 12px; position:relative }
+  .tile + .tile::before { content:""; position:absolute; height:70%; top:15%; left:0; width:1px; background:var(--line) }
+  .tile b { font:500 clamp(42px,5vw,58px)/1 var(--mono); letter-spacing:-.07em; color:var(--c); padding-right:.07em }
+  .tile span { max-width:177px; font-size:15px; line-height:1.4; color:#c2c7ce; text-wrap:balance }
+  .tile:nth-child(1) { --c:var(--green) }
+  .tile:nth-child(2) { --c:var(--yellow) }
+  .tile:nth-child(3) { --c:var(--orange) }
+  .tile:nth-child(4) { --c:var(--blue) }
+  .install { position:relative; isolation:isolate; margin:0 auto 62px }
+  .install::before { content:""; position:absolute; inset:15% 2%; background:linear-gradient(115deg,#008f8c44,transparent 45%,#00f89c29); filter:blur(48px); z-index:-1 }
+  .glass { border:1px solid #ffffff24; border-radius:20px; background:linear-gradient(115deg,#1d2226cc,#101315cc 65%,#14221ecc); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); box-shadow:inset 0 1px #ffffff09,0 16px 54px #0005; overflow:hidden }
+  .panel { padding:30px 34px; gap:22px; position:relative }
+  .panel::before { background:radial-gradient(ellipse at 98% 60%,#00f89c16,transparent 42%) }
+  .usb { width:58px; height:58px; display:grid; place-items:center; border-radius:15px; background:#080b0c88; border:1px solid var(--line); color:var(--green); flex:none }
+  .usb .icon { width:30px; height:30px; stroke-width:1.4 }
+  .version { font:600 21px/1.3 var(--mono); letter-spacing:.015em; gap:12px; margin:0; flex-wrap:wrap }
+  #version { color:var(--green); font:13px var(--mono); background:#00f89c0d; padding:4px 8px; border-radius:5px; border:1px solid #00f89c33 }
+  .hint { margin:6px 0 0; color:#b5bec3; font-size:15px; line-height:1.45 }
+  .actions { margin-left:auto }
+  #go, #stock-go { background:var(--green); border-radius:11px; color:#02150d; display:inline-flex; align-items:center; justify-content:center; gap:18px; font:600 16px var(--mono); padding:17px 27px; min-width:174px; transition:background .16s,box-shadow .16s }
+  #go svg { stroke-width:2.4; transition:transform .2s }
+  #go:hover:enabled, #stock-go:hover:enabled { background:#54ffbd; box-shadow:0 0 24px #00f89c27 }
+  #go:hover:enabled svg { transform:translateX(4px) }
+  button:disabled { opacity:.45; cursor:not-allowed }
+  #bar { width:100%; display:block; height:4px; appearance:none; border:0; background:#ffffff12; accent-color:var(--green) }
+  #bar::-webkit-progress-bar { background:transparent }
+  #bar::-webkit-progress-value { background:var(--green) }
+  #bar::-moz-progress-bar { background:var(--green) }
+  #status, #warn, #log { margin:0; padding:12px 32px; overflow-wrap:anywhere; font:14px/1.6 var(--mono) }
+  #status { color:var(--green) }
+  #warn { color:var(--yellow); padding-top:0 }
+  #log { white-space:pre-wrap; max-height:130px; overflow:auto; color:var(--muted); font-size:12px; background:#0003 }
+  .links { gap:22px; flex-wrap:wrap; justify-content:center; margin-top:17px; color:var(--muted); font-size:14px }
+  .links a { display:inline-flex; align-items:center; gap:8px }
+  .links button:hover { color:var(--green) }
+  .copy, footer { max-width:810px; margin:auto }
+  .lead { font-size:19px; line-height:1.58; text-wrap:pretty; color:#cbd1d7; margin:0 0 32px }
+  .copy h2 { font:500 14px/1.5 var(--mono); text-transform:uppercase; letter-spacing:.12em; color:var(--green); margin:0 0 14px }
+  details { border-top:1px solid var(--line) }
+  summary { display:flex; align-items:center; justify-content:space-between; list-style:none; padding:19px 0; font:17px/1.5 var(--mono); gap:16px }
+  summary::-webkit-details-marker { display:none }
+  summary::after { content:"+"; color:var(--muted); font-size:22px }
+  details[open] > summary::after { content:"−"; color:var(--green) }
+  .engines, ul { margin:0 0 32px; padding:0; color:#bbc2c8 }
+  .engines div { display:grid; grid-template-columns:110px 1fr; gap:12px; padding:12px 0 }
+  dt { font:15px/1.65 var(--mono); color:var(--green) }
+  dd { margin:0 }
+  li { margin:0 0 12px 20px; padding-left:6px }
+  li::marker { color:var(--yellow) }
+  footer { margin-top:40px; font-size:14px; color:var(--muted); overflow-wrap:anywhere }
+  footer summary { font-size:14px }
+  footer > p:last-child { padding-top:24px; border-top:1px solid var(--line); font-size:12px; line-height:1.8 }
+  input { max-width:100% }
+  @media(max-width:740px) {
+    .tiles { grid-template-columns:1fr 1fr; row-gap:26px; margin:36px 0 }
+    .tile:nth-child(3)::before { display:none }
+    .tile span { font-size:14px }
+    .panel { flex-wrap:wrap; padding:24px; gap:18px }
+    .panel > div:nth-child(2) { flex:1 }
+    .actions, #go { width:100% }
+    .install { margin-bottom:44px }
+    .top { height:68px; font-size:12px }
+    .tools { gap:12px }
+    .tools a { padding:8px 10px }
+    .device, .tools a { gap:6px }
+    .wave { top:-10px; height:165px; mask-image:linear-gradient(90deg,#000,transparent 22%,transparent 78%,#000) }
+    h1 { width:min(235px,64%); margin-bottom:20px }
+    .hero { padding-top:28px }
+    .backup { margin:auto; max-width:32ch; text-wrap:balance }
+    .engines div { grid-template-columns:1fr; gap:4px }
+    .lead { font-size:17px }
+    #status, #log, #warn { padding-inline:20px }
+    .version { font-size:18px }
+    .hint { font-size:14px }
+    .usb { width:44px; height:44px; border-radius:12px }
+  }
+  @media(max-width:390px) { .device svg { display:none } .panel { padding:18px } .tools { gap:6px } }
+  @media(prefers-reduced-motion:reduce) { * { transition:none !important } }
 </style>
 </head>
 <body>
 <main>
-  <div class="top"><div class="logo"><!--LOGO--></div><button class="lang" id="lang"></button></div>
-  <div class="strip"><i></i><i></i><i></i><i></i></div>
-  <!--STUDIO_GUIDE-->
-  <!--BANNER-->
-  <div class="exp" role="note"><b data-t="expTitle"></b><p data-t="expText"></p></div>
-  <h1 data-t="kicker"></h1>
-  <section data-l="en">
-  <p class="lead">NOCLIP turns the FM-1 into a deep polyphonic synthesizer: 23 synthesis engines and 407 sounds, from HYBRID (three oscillators, two filters, a 16-slot matrix) to FM, wavetables, vector, wave sequencing, a Juno with its chorus and physical models; a 12-slot modulation matrix, four macros, a modulation sequencer and stereo voices on every sound, hall and shimmer reverbs, eight filter models, microtuning with Scala scales, and every parameter editable in your browser.</p>
-  </section>
-  <section data-l="fr">
-  <p class="lead">NOCLIP fait de la FM-1 un vrai synthétiseur polyphonique : 23 moteurs de synthèse et 407 sons, de HYBRID (trois oscillateurs, deux filtres, une matrice de 16 slots) à la FM, aux tables d'ondes, au vectoriel, au wave sequencing, à un Juno avec son chorus et aux modèles physiques ; une matrice de modulation de 12 slots, quatre macros, un séquenceur de modulation et des voix stéréo sur chaque son, des réverbs hall et shimmer, huit modèles de filtre, le micro-accordage avec les gammes Scala, et chaque paramètre éditable dans ton navigateur.</p>
-  </section>
-  <section data-l="ja">
-  <p class="lead">NOCLIP は FM-1 を本格的なポリフォニック・シンセサイザーに変えます。23 の音源エンジンと 407 の音色：HYBRID（3 オシレーター、2 フィルター、16 スロットのマトリクス）から FM、ウェーブテーブル、ベクター、ウェーブ・シーケンス、コーラス付きの Juno、物理モデリングまで。すべての音色に 12 スロットのモジュレーション・マトリクス、4 つのマクロ、モジュレーション・シーケンサー、ステレオ・ボイス。ホールとシマーのリバーブ、8 種類のフィルター・モデル、Scala 音階によるマイクロチューニング。すべてのパラメーターをブラウザから編集できます。</p>
-  </section>
-  <div class="tiles">
-    <div class="tile" style="--c: var(--blue)"><b>23</b><span data-t="tEng"></span></div>
-    <div class="tile" style="--c: var(--green)"><b>407</b><span data-t="tSnd"></span></div>
-    <div class="tile" style="--c: var(--yellow)"><b>8</b><span data-t="tHy"></span></div>
-    <div class="tile" style="--c: var(--orange)"><b>13</b><span data-t="tMx"></span></div>
+  <header class="top">
+    <div class="device">
+      <svg class="icon" aria-hidden="true" viewBox="0 0 32 24"><rect x="1" y="3" width="30" height="18" rx="3"/><path d="M7 3v18M13 3v18M19 3v18M25 3v18"/><path fill="currentColor" d="M6 4h2v9H6zM12 4h2v9h-2zM24 4h2v9h-2z"/></svg>
+      M-VAVE FM-1
+    </div>
+    <div class="tools">
+      <select class="lang" id="lang" aria-label="Language"><option value="en">EN</option><option value="fr">FR</option><option value="ja">日本語</option></select>
+      <a href="../editor/"><span data-t="editor"></span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+    </div>
+  </header>
+  <div class="hero">
+    <div class="wave" aria-hidden="true"><svg viewBox="0 0 1440 260" preserveAspectRatio="none" id="scope"></svg></div>
+    <h1><!--LOGO--></h1>
+    <p class="backup" role="note"><a href="../editor/" data-t="expText"></a></p>
   </div>
-  <p data-t="intro"></p>
-  <p data-t="warn"></p>
-  <p><button id="go" disabled data-t="install"></button></p>
-  <progress id="bar" max="100" value="0"></progress>
-  <p id="status"></p>
-  <pre id="log"></pre>
-  <a class="ed" href="../editor/" data-t="editor"></a>
-  <p class="small"><a href="../editor/noclip-editor.html" download="noclip-editor.html" data-t="edOffline"></a></p>
-  <p><button id="app" class="ed" hidden data-t="appInstall"></button></p>
+  <!--BANNER-->
+  <div class="tiles">
+    <div class="tile"><b>23</b><span data-t="tEng"></span></div>
+    <div class="tile"><b>407</b><span data-t="tSnd"></span></div>
+    <div class="tile"><b>8</b><span data-t="tHy"></span></div>
+    <div class="tile"><b>13</b><span data-t="tMx"></span></div>
+  </div>
+  <section class="install" aria-labelledby="product">
+    <div class="glass">
+      <div class="panel">
+        <div class="usb"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-3 2 3-4 3 4m-3 11-6-5v-2m6 4 6-5V7"/><circle cx="6" cy="9" r="1.5" fill="currentColor"/><circle cx="12" cy="20" r="2" fill="currentColor"/><path d="M16.5 5h3v3h-3z" fill="currentColor"/></svg></div>
+        <div><h2 class="version" id="product">NOCLIP <span id="version"></span></h2><p class="hint" data-t="intro"></p></div>
+        <div class="actions"><button id="go" disabled><span data-t="install"></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 7-7 7m8-14 7 7-7 7"/></svg></button></div>
+      </div>
+      <progress id="bar" max="100" value="0" hidden aria-labelledby="status"></progress>
+      <p id="status" role="status"></p>
+      <p id="warn" hidden data-t="warn"></p>
+      <pre id="log"></pre>
+    </div>
+    <div class="links">
+      <a href="../editor/noclip-editor.html" download="noclip-editor.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span data-t="edOffline"></span></a>
+      <button id="app" hidden data-t="appInstall"></button>
+    </div>
+  </section>
+  <!--STUDIO_GUIDE-->
+  <div class="copy">
+    <h2 data-t="kicker"></h2>
+    <p class="lead" data-t="lead"></p>
   <section class="about" data-l="en">
-    <h2>Engines</h2>
+    <details>
+    <summary>Engines</summary>
     <dl class="engines">
       <div><dt>HYBRID</dt><dd>The NOCLIP voice. Three oscillators (saw, pulse, triangle, sine with feedback, morph, a seven-saw supersaw, FM, hard sync, wavefolder, noise), ring modulation, drift and drive; two filters (LP12, LP24, a Moog ladder, band-pass, high-pass, notch, peak) in series, in parallel or split; two envelopes and two tempo-synced LFOs per voice; a 16-slot modulation matrix; four macros.</dd></div>
       <div><dt>FMX</dt><dd>Six operators after the Korg opsix: each its own wave (ten) and mode (PM, true linear FM or RING), a ratio or a fixed frequency, its own envelope; any operator into any other with its own amount, 40 templates to start from, a pitch envelope. It also plays the DX7 voices of the bank.</dd></div>
@@ -121,7 +203,9 @@
       <div><dt>GRAIN</dt><dd>Granular clouds: on four sources of NOCLIP's own (a choir, a glass harmonica, a saw ensemble, breath), synthesized.</dd></div>
       <div><dt>SAMPLE</dt><dd>NOCLIP's four sources as playable instruments.</dd></div>
     </dl>
-    <h2>Play</h2>
+    </details>
+    <details>
+    <summary>Play</summary>
     <ul>
       <li>8 voices of polyphony (12 or 16 as a build option, rendered on both processor cores), with glide, velocity, mono, legato, unison and poly unison (2 or 4 voices a note) on every engine.</li>
       <li>Layer two sounds, split the keyboard between them, or play them as two parts on two MIDI channels (MULTI).</li>
@@ -131,7 +215,9 @@
       <li>MPE (per-note bend, pressure and slide), and MIDI over USB and TRS: pitch bend, mod wheel, expression, sustain pedal, channel and polyphonic aftertouch, the four macros on CC 16 to 19.</li>
       <li>The FM-1 is also a USB audio interface: record it straight into your computer.</li>
     </ul>
-    <h2>Sound</h2>
+    </details>
+    <details>
+    <summary>Sound</summary>
     <ul>
       <li>44.1 kHz. Band-limited oscillators everywhere: polyBLEP saws and pulses, polyBLAMP triangles, a band-limited hard sync, FM, feedback and wavefolding held below 20 kHz.</li>
       <li>Zero-delay-feedback filters: a 24 dB Moog ladder that self-oscillates, SVFs whose resonance saturates softly, and on ANALOG, WAVE and VECTOR eight models to choose from (SVF, Moog, MS-20, diode ladder, SEM, notch, band-pass, high-pass).</li>
@@ -140,9 +226,11 @@
       <li>Effects: an insert per sound (drive, fuzz, fold, crush, phaser, flanger, chorus, the Juno chorus), distortion, stereo chorus, a tempo-synced delay (mono, ping-pong, tape), room, plate, hall and shimmer reverbs (after Dattorro). A master 3-band EQ, a bus compressor, a look-ahead limiter. Level-matched presets; settings glide instead of clicking.</li>
       <li>A web editor for every parameter: the whole HYBRID and FMX patches, the MOD SEQ, tunings and .scl files, DX7 banks, your own wavetables, your sound library, backups.</li>
     </ul>
+    </details>
   </section>
   <section class="about" data-l="fr">
-    <h2>Moteurs</h2>
+    <details>
+    <summary>Moteurs</summary>
     <dl class="engines">
       <div><dt>HYBRID</dt><dd>La voix de NOCLIP. Trois oscillateurs (dent de scie, pulse, triangle, sinus avec feedback, morph, supersaw à sept dents de scie, FM, hard sync, wavefolder, bruit), modulation en anneau, drift et saturation ; deux filtres (LP12, LP24, ladder Moog, passe-bande, passe-haut, notch, peak) en série, en parallèle ou séparés ; deux enveloppes et deux LFO synchronisables au tempo par voix ; une matrice de modulation de 16 slots ; quatre macros.</dd></div>
       <div><dt>FMX</dt><dd>Six opérateurs dans l'esprit du Korg opsix : chacun sa forme d'onde (dix) et son mode (PM, vraie FM linéaire ou RING), un rapport ou une fréquence fixe, son enveloppe ; n'importe quel opérateur vers n'importe quel autre avec sa quantité, 40 modèles de départ, une enveloppe de hauteur. Il joue aussi les voix DX7 de la banque.</dd></div>
@@ -168,7 +256,9 @@
       <div><dt>GRAIN</dt><dd>Des nuages granulaires : sur quatre sources propres à NOCLIP (un chœur, un harmonica de verre, un ensemble de dents de scie, du souffle), synthétisées.</dd></div>
       <div><dt>SAMPLE</dt><dd>Les quatre sources de NOCLIP en instruments.</dd></div>
     </dl>
-    <h2>Jouer</h2>
+    </details>
+    <details>
+    <summary>Jouer</summary>
     <ul>
       <li>8 voix de polyphonie (12 ou 16 en option de compilation, calculées sur les deux cœurs du processeur), avec glide, vélocité, mono, legato, unisson et unisson polyphonique (2 ou 4 voix par note) sur tous les moteurs.</li>
       <li>Superpose deux sons, partage le clavier entre eux, ou joue-les comme deux parties sur deux canaux MIDI (MULTI).</li>
@@ -178,7 +268,9 @@
       <li>MPE (bend, pression et slide par note), et MIDI par USB et TRS : pitch bend, molette, expression, pédale de sustain, aftertouch par canal et polyphonique, les quatre macros sur les CC 16 à 19.</li>
       <li>La FM-1 devient aussi une interface audio USB : enregistre-la directement dans ton ordinateur.</li>
     </ul>
-    <h2>Le son</h2>
+    </details>
+    <details>
+    <summary>Le son</summary>
     <ul>
       <li>44,1 kHz. Oscillateurs à bande limitée partout : dents de scie et pulses polyBLEP, triangles polyBLAMP, hard sync à bande limitée, FM, feedback et wavefolding tenus sous 20 kHz.</li>
       <li>Filtres à retour sans délai (ZDF) : un ladder Moog 24 dB qui auto-oscille, des SVF dont la résonance sature en douceur, et sur ANALOG, WAVE et VECTOR huit modèles au choix (SVF, Moog, MS-20, ladder à diodes, SEM, notch, passe-bande, passe-haut).</li>
@@ -187,9 +279,11 @@
       <li>Effets : un insert par son (saturation, fuzz, fold, crush, phaser, flanger, chorus, le chorus Juno), distorsion, chorus stéréo, delay synchronisé au tempo (mono, ping-pong, bande), réverbs room, plate, hall et shimmer (d&#39;après Dattorro). Sur le master, un EQ 3 bandes, un compresseur de bus et un limiteur. Presets de niveau égal ; les réglages glissent au lieu de claquer.</li>
       <li>Un éditeur web pour chaque paramètre : les patchs HYBRID et FMX en entier, le MOD SEQ, les accordages et fichiers .scl, les banques DX7, tes propres tables d'ondes, ta bibliothèque de sons, les sauvegardes.</li>
     </ul>
+    </details>
   </section>
   <section class="about" data-l="ja">
-    <h2>エンジン</h2>
+    <details>
+    <summary>エンジン</summary>
     <dl class="engines">
       <div><dt>HYBRID</dt><dd>NOCLIP のボイス。3 オシレーター（ノコギリ波、パルス、三角波、フィードバック付きサイン、モーフ、7 本のスーパーソウ、FM、ハードシンク、ウェーブフォルダー、ノイズ）、リングモジュレーション、ドリフト、ドライブ。2 フィルター（LP12、LP24、Moog ラダー、BP、HP、ノッチ、ピーク）を直列・並列・スプリットで。ボイスごとに 2 エンベロープとテンポ同期できる 2 LFO、16 スロットのマトリクス、4 つのマクロ。</dd></div>
       <div><dt>FMX</dt><dd>Korg opsix に着想を得た 6 オペレーター。オペレーターごとに波形（10 種）とモード（PM、リニア FM、リング）、レシオまたは固定周波数、専用エンベロープ。どのオペレーターからどのオペレーターへも量を決めて接続でき、40 のテンプレート、ピッチ・エンベロープ付き。バンクの DX7 音色も演奏できます。</dd></div>
@@ -215,7 +309,9 @@
       <div><dt>GRAIN</dt><dd>グラニュラー・クラウド：NOCLIP 独自に合成した 4 つの素材（コーラス、グラス・ハーモニカ、ノコギリ波アンサンブル、ブレス）。</dd></div>
       <div><dt>SAMPLE</dt><dd>NOCLIP の 4 つの素材を楽器として。</dd></div>
     </dl>
-    <h2>演奏</h2>
+    </details>
+    <details>
+    <summary>演奏</summary>
     <ul>
       <li>8 ボイスのポリフォニー（ビルド・オプションで 12 または 16、プロセッサーの 2 コアで計算）。全エンジンでグライド、ベロシティ、モノ、レガート、ユニゾン、ポリ・ユニゾン（1 音に 2 または 4 ボイス）。</li>
       <li>2 つの音色をレイヤー、鍵盤をスプリット、または 2 つの MIDI チャンネルで 2 パートとして演奏（MULTI）。</li>
@@ -225,7 +321,9 @@
       <li>MPE（ノートごとのベンド、プレッシャー、スライド）。USB と TRS の MIDI：ピッチベンド、モジュレーション、エクスプレッション、サスティン、チャンネル／ポリ・アフタータッチ、CC 16〜19 の 4 つのマクロ。</li>
       <li>FM-1 は USB オーディオ・インターフェースにもなり、そのままパソコンに録音できます。</li>
     </ul>
-    <h2>サウンド</h2>
+    </details>
+    <details>
+    <summary>サウンド</summary>
     <ul>
       <li>44.1 kHz。すべて帯域制限オシレーター：polyBLEP のノコギリ波とパルス、polyBLAMP の三角波、帯域制限ハードシンク、20 kHz 以下に抑えた FM・フィードバック・ウェーブフォールド。</li>
       <li>ゼロディレイ・フィードバック・フィルター：自己発振する 24 dB Moog ラダー、レゾナンスがやわらかく飽和する SVF。ANALOG、WAVE、VECTOR では 8 種類のモデル（SVF、Moog、MS-20、ダイオード・ラダー、SEM、ノッチ、BP、HP）から選べます。</li>
@@ -234,10 +332,11 @@
       <li>エフェクト：音色ごとのインサート（ドライブ、ファズ、フォールド、クラッシュ、フェイザー、フランジャー、コーラス、Juno コーラス）、ディストーション、ステレオ・コーラス、テンポ同期ディレイ（モノ、ピンポン、テープ）、ルーム、プレート、ホール、シマー（Dattorro 方式）のリバーブ。マスターに 3 バンド EQ、バス・コンプレッサー、ルックアヘッド・リミッター。音量をそろえたプリセット。設定はクリックせずになめらかに変わります。</li>
       <li>すべてのパラメーターを編集できるウェブ・エディタ：HYBRID と FMX の音色全体、MOD SEQ、チューニングと .scl、DX7 バンク、自分のウェーブテーブル、音色ライブラリ、バックアップ。</li>
     </ul>
+    </details>
   </section>
-  <hr>
+  </div>
+  <footer>
   <p class="small" data-t="direct"></p>
-  <p class="small" data-t="beta"></p>
   <p class="small"><span data-t="brick"></span>
     <a href="https://github.com/kurogedelic/FM-1-transporter" target="_blank" rel="noopener">FM-1-transporter</a></p>
   <details>
@@ -254,9 +353,10 @@
   <p class="small"><b>NOCLIP</b>, based on Clipper by 3dSam (<a href="https://github.com/isod89" target="_blank" rel="noopener">isod89</a>), grown from <a href="https://github.com/isod89/sloop-fm1" target="_blank" rel="noopener">SLOOP</a> and based on <a href="https://github.com/hugelton/Felucca" target="_blank" rel="noopener">Felucca</a> by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>.
     FM6: msfa / Dexed (Apache-2.0). PHYS: DaisySP and Mutable Instruments Rings (MIT). Supersaw after Adam Szabo's JP-8000 analysis; ladder after Vadim Zavalishin; plate after Jon Dattorro. JUNO, VECTOR, FMX, WSEQ, MACRO, the filter models and TURNG are Clipper's own code after the ideas of the Roland Juno, the Prophet VS and Wavestation, the Korg opsix, Mutable Instruments Plaits, the MS-20, SEM and diode ladders, Music Thing Modular's Turing Machine, and SPICE / DICE after the Arturia MicroFreak; .scl is the Scala format.
     Hold OCT− alone while switching on for USB rescue.<br>
-    Font: Terminus (Dimitar Toshkov Zhekov, SIL OFL 1.1).<br>
+    Inter and DM Mono (SIL OFL 1.1).<br>
     M-VAVE, FM-1 and the other product names above are trademarks of their respective owners; NOCLIP is not affiliated with them.<br>
     <span data-t="license"></span> <a href="https://github.com/hugelton/Felucca" target="_blank" rel="noopener">github.com/hugelton/Felucca</a></p>
+  </footer>
 </main>
 <script type="module">
 /*LIB*/
@@ -264,18 +364,17 @@ const $ = (id) => document.getElementById(id);
 const TEXT = {
   ja: {
     kicker: "M-VAVE FM-1 のためのシンセサイザー・ファームウェア",
-    expTitle: "NOCLIP 1.0.0",
-    expText: "インストール前にエディタでバックアップを作成してください。実機での動作は未確認です。",
+    lead: "NOCLIP は FM-1 をポリフォニックシンセサイザーに変えます。音色を重ね、コードを録音し、USB でパソコンの音楽に合わせて演奏できます。音作りはブラウザのエディタでも行えます。",
+    expText: "インストール前にエディタでバックアップを作成してください。",
     tEng: "音源エンジン", tSnd: "音色、レベル調整済み", tHy: "フィルター・モデル", tMx: "チューニング＋自分の Scala 音階",
-    intro: "FM-1 を USB で接続してください。（Chrome か Edge で使えます）",
+    intro: "FM-1 を USB で接続し、Chrome または Edge で開いてください。",
     warn: "書き込み中は USB を抜かないでください。",
-    install: "インストール", other: "English",
-    editor: "エディタ（インストール後、パソコンから音色やシーケンスを編集）",
-    edOffline: "エディタをダウンロード（パソコンでインターネットなしで使う：ファイルを Chrome / Edge で開く）",
-    appInstall: "アプリとしてインストール（エディタとインストーラーがオフラインで使える・Android も）",
+    install: "インストール",
+    editor: "エディタ",
+    edOffline: "オフラインエディタをダウンロード",
+    appInstall: "アプリをインストール",
     direct: "USB ケーブルはパソコンに直接つないでください。Probe や Transporter などの機材は不要です。",
     brick: "万一インストールに失敗して起動しなくなった場合は、復旧に Transporter が必要です:",
-    beta: "これは無保証のカスタムファームウェアです。このファームウェアを使ったことで FM-1 が壊れたり不具合が起きたりしても、作者は一切の責任を負いません。自己責任でお使いください。",
     nomidi: "このブラウザでは使えません。Chrome か Edge で開いてください。", loadfail: "読み込めませんでした: ",
     start: "開始します", verify: "確認中", loader: "書き込みモードに切り替え中", write: "書き込み中",
     reboot: "再起動中", done: "完了しました", stopped: "途中で止まりました。USB を挿し直してもう一度押してください。",
@@ -303,18 +402,17 @@ const TEXT = {
   },
   en: {
     kicker: "Synthesizer firmware for the M-VAVE FM-1",
-    expTitle: "NOCLIP 1.0.0",
-    expText: "Back up your data using the editor before installing. This build has not yet been verified on hardware.",
+    lead: "NOCLIP turns your FM-1 into a polyphonic synthesizer. Layer two sounds, record a chord sequence and play along with a backing track over USB. Open the editor to shape each sound in your browser.",
+    expText: "Back up your data using the editor before installing.",
     tEng: "synthesis engines", tSnd: "sounds, level-matched", tHy: "filter models", tMx: "tunings + your own Scala scales",
-    intro: "Connect the FM-1 by USB. (Works in Chrome or Edge.)",
+    intro: "Connect your FM-1 via USB. Use Chrome or Edge.",
     warn: "Do not unplug the USB cable while writing.",
-    install: "Install", other: "français",
-    editor: "Editor (after installing: edit sounds and sequences from the computer)",
-    edOffline: "Download the editor to use it without internet on a computer (open the file in Chrome or Edge)",
-    appInstall: "Install the app (the editor and the installer offline, Android too)",
+    install: "Install",
+    editor: "Editor",
+    edOffline: "Download offline editor",
+    appInstall: "Install offline app",
     direct: "Connect the USB cable directly to the computer. No probe or Transporter is needed.",
     brick: "If an install fails and the FM-1 no longer starts, recovering it needs a Transporter:",
-    beta: "This is custom firmware with no warranty. The author accepts no responsibility if your FM-1 is damaged or misbehaves because of it. Use it at your own risk.",
     nomidi: "This browser cannot do it. Open the page in Chrome or Edge.", loadfail: "Could not load: ",
     start: "Starting", verify: "Verifying", loader: "Switching to update mode", write: "Writing",
     reboot: "Restarting", done: "Done", stopped: "Stopped. Replug the USB cable and press Install again.",
@@ -342,18 +440,17 @@ const TEXT = {
   },
   fr: {
     kicker: "Firmware synthétiseur pour la M-VAVE FM-1",
-    expTitle: "NOCLIP 1.0.0",
-    expText: "Sauvegarde tes données avec l’éditeur avant l’installation. Cette version reste à vérifier sur le FM-1.",
+    lead: "NOCLIP transforme ton FM-1 en synthétiseur polyphonique. Superpose deux sons, enregistre une suite d’accords et joue sur une piste envoyée par USB. Ouvre l’éditeur pour façonner chaque son dans ton navigateur.",
+    expText: "Sauvegarde tes données avec l’éditeur avant l’installation.",
     tEng: "moteurs de synthèse", tSnd: "sons, niveaux égalisés", tHy: "modèles de filtre", tMx: "accordages + tes gammes Scala",
-    intro: "Branche la FM-1 en USB. (Fonctionne dans Chrome ou Edge.)",
+    intro: "Branche ton FM-1 en USB et utilise Chrome ou Edge.",
     warn: "Ne débranche pas le câble USB pendant l'écriture.",
-    install: "Installer", other: "日本語",
-    editor: "Éditeur (après l'installation : édite les sons et les séquences depuis l'ordinateur)",
-    edOffline: "Télécharger l'éditeur pour l'utiliser sans internet sur un ordinateur (ouvre le fichier dans Chrome ou Edge)",
-    appInstall: "Installer l'app (l'éditeur et l'installateur hors ligne, Android aussi)",
+    install: "Installer",
+    editor: "Éditeur",
+    edOffline: "Télécharger l’éditeur hors ligne",
+    appInstall: "Installer l’application hors ligne",
     direct: "Branche le câble USB directement sur l'ordinateur. Aucune sonde ni Transporter n'est nécessaire.",
     brick: "Si une installation échoue et que la FM-1 ne démarre plus, il faut un Transporter pour la récupérer :",
-    beta: "C'est un firmware personnalisé sans garantie. L'auteur décline toute responsabilité si ta FM-1 est endommagée ou fonctionne mal à cause de lui. Utilise-le à tes risques.",
     nomidi: "Ce navigateur ne peut pas le faire. Ouvre la page dans Chrome ou Edge.", loadfail: "Chargement impossible : ",
     start: "Démarrage", verify: "Vérification", loader: "Passage en mode mise à jour", write: "Écriture",
     reboot: "Redémarrage", done: "Terminé", stopped: "Arrêté. Rebranche le câble USB et appuie de nouveau sur Installer.",
@@ -382,18 +479,35 @@ const TEXT = {
 };
 let lang = "en";                                     /* English first; the button switches, and the choice is remembered */
 try { const v = localStorage.getItem("clipper-installer-lang"); if (["en", "fr", "ja"].includes(v)) lang = v; } catch (e) { /* no storage */ }
-const NEXT = { en: "fr", fr: "ja", ja: "en" };
+// Static traces from a pair of detuned oscillators. No animation loop or network assets.
+for (let side = 0; side < 2; side++) {
+  for (let n = 0; n < 21; n++) {
+    const trace = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    const points = [];
+    for (let x = 0; x <= 550; x += 3) {
+      const phase = x / 62 + side * 2.4;
+      const y = 131 + 52 * Math.sin(phase + n * .088) + 24 * Math.sin(x / 32 - n * .074 + side) + (n - 10) * 2;
+      points.push((side ? 1440 - x : x) + " " + y.toFixed(1));
+    }
+    trace.setAttribute("d", "M" + points.join("L"));
+    trace.setAttribute("fill", "none");
+    trace.setAttribute("stroke", side ? "#00d4ff" : "#00f89c");
+    trace.setAttribute("stroke-opacity", ".23");
+    trace.setAttribute("vector-effect", "non-scaling-stroke");
+    $("scope").append(trace);
+  }
+}
 const t = (k) => TEXT[lang][k];
 let lastKey = null, lastArg = "";
 function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
   document.querySelectorAll("[data-l]").forEach((e) => { e.hidden = e.dataset.l !== lang; });
-  $("lang").textContent = t("other");
+  $("lang").value = lang;
   if (lastKey) $("status").textContent = t(lastKey) + lastArg;
 }
-$("lang").addEventListener("click", () => {
-  lang = NEXT[lang];
+$("lang").addEventListener("change", () => {
+  lang = $("lang").value;
   try { localStorage.setItem("clipper-installer-lang", lang); } catch (e) { /* no storage */ }
   applyLang();
 });
@@ -416,16 +530,29 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol))
 }
 const sayK = (k, arg = "") => { lastKey = k; lastArg = arg; $("status").textContent = t(k) + arg; };
 const say = (txt) => { lastKey = null; $("status").textContent = txt; };
-const log = (t) => { $("log").textContent += t + "\n"; };
+const log = (t) => {
+  const box = $("log");
+  box.append(document.createTextNode(t + "\n"));
+  box.scrollTop = box.scrollHeight;
+};
 let image = null;
 const meta = /*META*/;
+$("version").textContent = "v" + meta.version;
 
 let writing = false, stock = null;
 const lockAll = (on) => {
+  if (on && !writing) {
+    $("bar").value = 0;
+    $("log").textContent = "";
+    sayK("start");
+  }
+  $("bar").hidden = !on && $("bar").value !== 100;
+  $("warn").hidden = !on;
   writing = on;
   $("go").disabled = on || !image;
   $("stock-go").disabled = on || !stock || !$("stock-saved").checked;
   $("stock-file").disabled = on;
+  $("stock-saved").disabled = on;
 };
 window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = t("leave"); } });
 
@@ -441,7 +568,7 @@ window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault
       if (h !== meta.sha256) { sayK("badpkg"); log(`sha256 ${h}, expected ${meta.sha256}`); return; }
     }
     image = logicalImage(pkg);
-    say(`NOCLIP ${meta.version}`);
+    say("");
     lockAll(writing);
   } catch (e) { sayK("loadfail", e.message); }
 })();

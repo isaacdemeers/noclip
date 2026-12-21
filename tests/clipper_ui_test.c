@@ -484,45 +484,23 @@ int main(int argc, char **argv)
         key(0); frames(2);
         check(trk_step_on(TSEL, 0), "SEQ held + key 1: step 1 set");
         release(B_SEQ); frames(2);
-        press(B_SCL); frames(24);                    /* (SLOOP 2.8.3: the layer after 0.35 s) */
-        check(ui.layer == LY_SCALE, "SEL held: the key layer");
-        release(B_SCL); frames(2);
     }
-    /* 1.0, the sequencer of SLOOP 2.7.2: EDIT, ARP and GLO are layers again */
+    /* Only SEQ and ARP retain their hold layers. */
     {
         track_t *t = TSEL;
         uint32_t j;
         int ok;
-        uint8_t n60[1] = {60}, n64[1] = {64};
         transport_req = 2; frames(4);
         go_home(); frames(2);
         t->p[P_SLEN] = 16; t->p[P_CHORD] = 0; song.octave = 0;
         for (j = 0; j < NSTEP; j++) step_clear(&t->step[j]);
-        for (j = 0; j < 16u; j += 4u) put_step(t, j, 1, j % 8u ? n64 : n60, ST_NOTE, 0);
-        press(B_EDIT); frames(24);                    /* (SLOOP 2.8.3: the layer after 0.35 s) */
-        ok = ui.layer == LY_ERASE;
-        ui.force = 1; frame(); ppm("clipper-layer-edit");
-        {                                             /* EDIT + a key, stopped: that note gone from the whole pattern */
-            uint32_t k;
-            for (k = 0; k < 27u && kb_map(t, k) != 64u; k++)
-                ;
-            ok &= k < 27u;
-            key(k); frames(2);
+        const uint32_t inactive[] = {B_GLO, B_EDIT, B_SCL};
+        for (j = 0; j < 3; j++) {
+            press(inactive[j]); frames(80);
+            check(ui.layer == LY_PLAY && layer_now() == LY_PLAY, "GLO/EDIT/SEL hold keeps keyboard playable");
+            release(inactive[j]); frames(2);
+            check(ui.home, "long release does not open a page");
         }
-        ok &= step_on(&t->step[0]) && !step_on(&t->step[4]) && step_on(&t->step[8]) && !step_on(&t->step[12]) && voices_part(0) == 0u;
-        check(ok, "EDIT held: the erase layer; EDIT + E4 (stopped) erases every E4 (the C4s stay), nothing plays");
-        press(B_OCTDN); release(B_OCTDN); frames(2);
-        check(step_on(&t->step[4]) && step_on(&t->step[12]), "EDIT + OCT-: undo (the E4s back)");
-        encs[panel.enc[EN_K1]] = 1; frames(2);       /* SHIFT: every step one later */
-        ok = step_on(&t->step[1]) && !step_on(&t->step[0]) && t->step[1].note[0] == 60u;
-        encs[panel.enc[EN_K3]] = 1; frames(2); encs[panel.enc[EN_K3]] = 1; frames(2);   /* TRANSPOSE +2 (a semitone a turn) */
-        ok &= t->step[1].note[0] == 62u && t->step[5].note[0] == 66u;
-        encs[panel.enc[EN_K2]] = 1; frames(2);       /* LENGTH x2 */
-        ok &= t->p[P_SLEN] == 32 && t->step[17].note[0] == 62u;
-        release(B_EDIT); frames(4);
-        check(ok && ui.home, "EDIT + KNOB 1 SHIFT, KNOB 3 TRANSPOSE, KNOB 2 LENGTH x2; let go: HOME again (no page)");
-        press(B_EDIT); press(B_OCTDN); release(B_OCTDN); release(B_EDIT); frames(4);
-        check(t->p[P_SLEN] == 16 && t->step[0].note[0] == 60u && ui.home, "EDIT + OCT-: the whole hold's turns undone at once");
         tap(B_EDIT); frames(2);
         check(!ui.home && cur_page()->fam == FAM_EDIT, "EDIT tapped: its pages");
         {   /* (after 1.2, clipper-fm1 #24) a firm press, let go untouched within a second, opens the pages too: GLO
@@ -545,26 +523,6 @@ int main(int argc, char **argv)
             check(ok, "GLO, EDIT, ARP, SEQ, SEL pressed 0.6 s untouched (HOME, NOTES): their pages; held 1.3 s: none");
         }
         go_home(); frames(2);
-        press(B_GLO); frames(24);                    /* (SLOOP 2.8.3: the layer after 0.35 s) */
-        ok = ui.layer == LY_MIX;
-        ui.force = 1; frame(); ppm("clipper-layer-glo");
-        fm1_in.notes |= 1u << key_of_white(8); frames(2);
-        ok &= fill_now != 0;
-        fm1_in.notes &= ~(1u << key_of_white(8)); frames(2);
-        ok &= !fill_now;
-        key(key_of_white(0)); frames(2);
-        ok &= !t->p[P_MUTE] && !trk[1].p[P_MUTE] && voices_part(0) == 0u;   /* (no mute keys: nothing, nothing plays) */
-        t->p[P_LEVEL] = 100;
-        encs[panel.enc[EN_K1]] = -10; encs[panel.enc[EN_K2]] = -10; frames(2);
-        ok &= t->p[P_LEVEL] < 100 && trk[1].p[P_LEVEL] == trk[1].p[P_LEVEL];
-        {
-            int16_t l1 = trk[1].p[P_LEVEL];
-            encs[panel.enc[EN_K2]] = -10; frames(2);
-            ok &= trk[1].p[P_LEVEL] == l1;
-        }
-        release(B_GLO); frames(4);
-        t->p[P_LEVEL] = 100;
-        check(ok, "GLO held: key 9 a fill while held; keys 1..8 nothing (one instrument); KNOB 1 the sound's level, KNOB 2 nothing");
         press(B_ARP); frames(24);                    /* (SLOOP 2.8.3: the layer after 0.35 s) */
         ok = ui.layer == LY_ROLL;
         transport_req = 1; frames(4);
@@ -693,6 +651,8 @@ int main(int argc, char **argv)
         press(B_OCTUP); frames(30); release(B_OCTUP); frame();
         tap(B_OCTDN); frame();
         check(!ui.sheet && song.octave == 0, "NOTES: OCT- closes the sheet (the octave stays)");
+        press(B_EDIT); frames(80); release(B_EDIT); frames(2);
+        check(t->step[5].n == 2u && on_notes_page(), "long EDIT does not delete a note");
         press(B_EDIT); release(B_EDIT); frames(2);
         check(t->step[5].n == 1u && step_on(&t->step[5]), "NOTES: EDIT tapped deletes the note under edit only");
         press(B_EDIT); release(B_EDIT); frames(2);

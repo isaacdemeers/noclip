@@ -162,7 +162,7 @@ UI_SMALL static void te_header(const char *title, uint16_t tc, uint32_t *cache)
     uint32_t sig = studio_hash((uint32_t)song.g[G_BPM] * 7u + playing * 3u + (song.rec != 0) * 1999u +
                                (playing ? beat * 131u + TSEL->seq_idx * 7919u : 0u) + (uint32_t)song.g[G_CLOCK] * 77u +
                                arrangement_enabled * 5u + (ui.bpm_t != 0) * 104729u + song.solo * 37u, title);
-    sig = sig * 31u + tc;
+    sig = sig * 31u + tc + master_bar * 65537u;
     if (!ui.force && sig == *cache)
         return;
     *cache = sig;
@@ -188,6 +188,10 @@ UI_SMALL static void te_header(const char *title, uint16_t tc, uint32_t *cache)
         cv_text(240 - text_w(&FONT_S, title) - 4, 5, &FONT_S, title, tc);
         if (song.solo)
             cv_text(236 - text_w(&FONT_S, "solo"), 22, &FONT_S, "solo", C_WHITE);
+    }
+    if (master_bar) {
+        cv_rect(80, 0, 88, 22, C_BLACK);
+        draw_master_bar();
     }
     cv_rect(0, 39, 240, 1, TE_G1);
     cv_blit(0, 0);

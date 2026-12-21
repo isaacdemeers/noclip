@@ -499,6 +499,20 @@ static void test_playback(void)
 {
     int32_t out[HALF_FRAMES * 2], pcm[HALF_FRAMES * 2];
     uint32_t packet[UA_MAXF];
+    check("default monitor is synth only", monitor_source == MON_SYNTH && monitor_target(MON_SYNTH) == 4096 &&
+          !monitor_target(MON_USB));
+    for (int i = 0; i < 320; i++) out[i] = 4096, pcm[i] = 8192;
+    play_volume(0);
+    play_mix(out, pcm, 160, 4096);
+    check("synth only excludes playback", out[319] == 4096);
+    monitor_source = MON_USB;
+    monitor_synth(out, 160);
+    check("USB only fades synth to silence", out[319] == 0);
+    play_mix(out, pcm, 160, 4096);
+    check("USB only plays local USB at unity", out[319] == 8192);
+    monitor_source = MON_BOTH;
+    monitor_synth(out, 160);
+    check("both restores synth gain", out[319] == 8192);
     for (unsigned mode = 0; mode < 2; mode++) {
         unsigned acc = 0, frames = 0, ok = 1;
         play_reset(1);

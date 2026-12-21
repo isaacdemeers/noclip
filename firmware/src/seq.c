@@ -173,10 +173,8 @@ static uint32_t layer_buttons(void)
 }
 /* the layer the keys are in: the held function button (FX, EDIT, ARP, SEQ, SEL, GLO in that order),
  * else the locked one */
-/* Clipper: the layers a synth keeps: SEQ (the steps), SEL (key and chords) and (1.0, the sequencer of SLOOP 2.7.2)
- * EDIT (erase, SHIFT, LENGTH, TRANSPOSE, undo / redo), ARP (note repeat) and GLO (fill, fill bar, tap tempo, the level).
- * FX and SAVE only open their pages; held, the keys still play */
-static int ly_on(uint32_t l) { return !CLIPPER_SYNTH || (l != LY_FX && l != LY_SONG); }
+/* NOCLIP reserves hold layers for the sequencer and arpeggiator. */
+static int ly_on(uint32_t l) { return !CLIPPER_SYNTH || l == LY_STEP || l == LY_ROLL; }
 static uint32_t layer_now(void)
 {
     uint32_t b = layer_buttons(), l;

@@ -277,6 +277,7 @@ static void fm1_main(void)
                         last = raw >> 3;
                 } else if (raw < last * 8 - 3 || raw >= last * 8 + 11) {
                     last = clamp(raw >> 3, 0, 127);
+                    master_changed(last);
                     panel_cc(4, last, 0, 127);
                 }
 #endif

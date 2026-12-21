@@ -935,9 +935,10 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
         }
         if (d && note_edges)
             used[l] = 1;                                  /* a key while held: not a tap */
-        if (!d && down[l] && !used[l] && (now - t0[l] < TAP_MS || !ly_on(l)) && !ui.menu && !ui.confirm)
-            layer_tap(l);                                 /* (Clipper: a button with no layer opens its pages
-                                                           * on release however long it was held) */
+        /* GLO, EDIT and SEL have no hold action. A long EDIT release must not delete a note. */
+        if (!d && down[l] && !used[l] && !ui.menu && !ui.confirm &&
+            (now - t0[l] < TAP_MS || (CLIPPER_SYNTH && (l == LY_FX || l == LY_SONG))))
+            layer_tap(l);
         if (!d && down[l] && l == LY_SONG)
             chain_release();                              /* SAVE let go: the section taps of the hold (ui_layers.c) */
         down[l] = (uint8_t)d;
@@ -958,6 +959,22 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
     if (held != LY_PLAY && held != ui.layer && ui.layer != LY_PLAY)
         ui.layer = (uint8_t)held;                         /* (from one layer straight to another) */
     if (held == LY_PLAY) {
+#if CLIPPER_SYNTH
+        /* Keep undo/redo as direct chords without activating the erase layer. */
+        if (down[LY_ERASE]) {
+            uint32_t minus = 1u << panel.btn[B_OCTDN], plus = 1u << panel.btn[B_OCTUP];
+            uint32_t chord = *pressed & (minus | plus);
+            if (chord) {
+                int redo = !(chord & minus);
+                used[LY_ERASE] = 1;
+                ui_message(undo_swap(redo) ? (redo ? "REDO" : "UNDO") : (redo ? "NOTHING TO REDO" : "NOTHING TO UNDO"));
+            }
+            if (fm1_in.buttons & (minus | plus)) {
+                *pressed &= ~(minus | plus);
+                return 1;
+            }
+        }
+#endif
         while (lk_r != lk_w) {                            /* a key let go after its layer: its release only */
             uint32_t e = lk_q[lk_r % LKQ];
             lk_r++;
@@ -1124,15 +1141,19 @@ UI_SMALL static void holds_input(uint32_t pressed, uint32_t now_ms)
 #if CLIPPER_SYNTH
 /* Values 1..NPAGES refer to panel pages. Keep special destinations separate. */
 enum { SCUT_MENU = 128, SCUT_ABOUT = 253, SCUT_MIX, SCUT_HOME };
-_Static_assert(NPAGES < SCUT_MENU && SCUT_MENU + MI_COUNT <= SCUT_ABOUT, "shortcut ids");
+_Static_assert(NPAGES + 1 < SCUT_MENU && SCUT_MENU + MI_COUNT <= SCUT_ABOUT, "shortcut ids");
 static uint8_t shortcut_target(void)
 {
     if (ui.menu) return ui.menu == 2 ? SCUT_ABOUT : SCUT_MENU + ui.menu_sel;
-    return monitor_open ? SCUT_MIX : ui.home ? SCUT_HOME : ui.page + 1;
+    /* The former GLO DISPLAY slot immediately before SAVE remains reserved on disk. */
+    return monitor_open ? SCUT_MIX : ui.home ? SCUT_HOME : ui.page + 1 + (ui.page >= page_first(FAM_SAVE));
 }
 
 UI_SMALL static void shortcut_open(uint32_t dest)
 {
+    uint32_t old_display = page_first(FAM_SAVE) + 1;
+    if (dest == old_display) dest = SCUT_MENU + MI_ROLL;
+    else if (dest > old_display && dest < SCUT_MENU) dest--;
     int page = dest && dest <= NPAGES;
     int menu = dest >= SCUT_MENU && dest < SCUT_MENU + MI_COUNT;
     if (page && page_hidden(dest - 1)) {
@@ -1285,15 +1306,22 @@ UI_SMALL static void ui_input(void)
         } else {
             for (k = 0; k < MON_COUNT; k++) {
                 s = panel_enc(EN_K1 + k);
-                if (s) {
+                if (s && monitor_enabled(k)) {
                     monitor_pct[k] = fm1_in.shift ? 100 : (uint8_t)clamp(monitor_pct[k] + s, 0, 100);
                     panel_cc(k, monitor_pct[k], 0, 100);
                     ui.hot_col = (uint8_t)k;
                     ui.hot_t = 60;
                 }
             }
+            s = panel_enc(EN_K3);
+            if (s) {
+                monitor_source = fm1_in.shift ? MON_SYNTH : (uint8_t)clamp(monitor_source + s, MON_SYNTH, MON_BOTH);
+                panel_cc(2, monitor_source, MON_SYNTH, MON_BOTH);
+                ui.hot_col = 2;
+                ui.hot_t = 60;
+            }
         }
-        enc_hold |= (1u << EN_K1) | (1u << EN_K2);
+        enc_hold |= (1u << EN_K1) | (1u << EN_K2) | (1u << EN_K3);
         enc_drop();
         return;
     }

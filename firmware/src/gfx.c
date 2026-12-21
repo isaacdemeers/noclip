@@ -147,6 +147,19 @@ static void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
             cv_px[(uint32_t)y * cv_w + (uint32_t)i] = sc;
 }
 
+/* Zero hides the bar. 1..128 represent the filtered physical position, including mute. */
+static uint32_t master_bar;
+UI_SMALL static void draw_master_bar(void)
+{
+    int width = (int)((master_bar - 1) * 80 + 63) / 127;
+    for (int row = 0; row < 3; row++) {
+        int inset = row != 1;
+        cv_rect(80 + inset, 8 + row, 80 - 2 * inset, 1, RGB(118, 118, 126));
+        if (width > 2 * inset)
+            cv_rect(80 + inset, 8 + row, width - 2 * inset, 1, C_HI);
+    }
+}
+
 static void cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
 {
     int32_t dx = x1 > x0 ? x1 - x0 : x0 - x1, sx = x0 < x1 ? 1 : -1;
