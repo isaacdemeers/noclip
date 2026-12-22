@@ -846,6 +846,9 @@ UI_SMALL static void project_apply(const project_t *p)
     transport_req = 2;
     panic_req = (1u << NTRK) - 1u;
     fm1_irq_off();                                      /* the audio ISR must not see half a project */
+#if CLIPPER_SYNTH
+    memset(&ab, 0, sizeof ab);
+#endif
     proj_apply(p, 1);
     part_ctl_reset();                                   /* (the wheels back to the middle, the pedal up) */
     song.sel = (uint8_t)(p->sel < NTRK && !CLIPPER_SYNTH ? p->sel : 0u);
@@ -1110,6 +1113,12 @@ static persist_t persist_saved;
 static void dsu_boot(void);
 #endif
 
+/* Flash value 4 is reserved for old MONO settings. */
+static uint32_t accent_from_flash(uint32_t v)
+{
+    return v == 4u ? 0u : v > 4u ? v - 1u : v;
+}
+
 UI_SMALL static void persist_boot(void)                    /* before settings_init / panel_init */
 {
 #if FELUCCA_ARRANGER
@@ -1139,7 +1148,7 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
 #endif
             ) {
             settings.magic = SETTINGS_MAGIC;
-            settings.palette = p.palette;
+            settings.palette = accent_from_flash(p.palette);
             settings.lowcut = p.lowcut;
             settings.zoom = p.zoom;
             if (p.panel.magic == PANEL_MAGIC)
@@ -1166,7 +1175,7 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
             panel_t old;
             memcpy(&old, w + 2, sizeof old);
             settings.magic = SETTINGS_MAGIC;
-            settings.palette = w[1];
+            settings.palette = accent_from_flash(w[1]);
             settings.lowcut = 0;
             settings.zoom = 0;
             if (old.magic == PANEL_MAGIC)
@@ -1245,7 +1254,7 @@ UI_SMALL static void persist_fill(persist_t *p)              /* the settings as 
 {
     memset(p, 0, sizeof *p);
     p->magic = PERSIST_MAGIC;
-    p->palette = settings.palette;
+    p->palette = settings.palette + (settings.palette >= 4u);
     p->lowcut = settings.lowcut;
     p->zoom = settings.zoom;
     p->panel = panel;
@@ -1300,7 +1309,7 @@ UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
         return 2;
     memset(&p, 0, sizeof p);
     memcpy(&p, raw, n);
-    if (p.magic != PERSIST_MAGIC || p.palette >= NPALETTES || p.lowcut > 1u || p.zoom > 1u || !panel_valid(&p.panel))
+    if (p.magic != PERSIST_MAGIC || accent_from_flash(p.palette) >= NPALETTES || p.lowcut > 1u || p.zoom > 1u || !panel_valid(&p.panel))
         return 2;
 #if FELUCCA_ARRANGER
     if (!arr_valid(&p.arrangement, 15u))
@@ -1311,7 +1320,7 @@ UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
     if (!flash_ok || settings_write(&p))
         return 4;
     persist_saved = p;
-    settings.palette = p.palette;
+    settings.palette = accent_from_flash(p.palette);
     settings.lowcut = p.lowcut;
     settings.zoom = p.zoom;
     panel = p.panel;

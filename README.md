@@ -1,11 +1,11 @@
-# NOCLIP 1.0.1 · M-VAVE FM-1
+# NOCLIP 1.1.0 · M-VAVE FM-1
 
 NOCLIP transforme le FM-1 en synthétiseur polyphonique à **23 moteurs**. Choisis un son parmi plus de 400 presets, joue un accord, enregistre une boucle et accompagne une piste envoyée par ton ordinateur en USB. Le mixeur du FM-1 permet de doser les deux sources au casque.
 
 [Installer NOCLIP](https://isaacdemeers.github.io/noclip/) · [Éditeur](https://isaacdemeers.github.io/noclip/webapp/editor/) · [Visuel The Firmware Hub](docs/noclip/card.jpg) · [Compilation](BUILDING.md) · [Licences héritées de Felucca](LICENSING.md) · [Publication](#publication)
 
 ![Simulation du démarrage de NOCLIP et de l’éclairage du clavier](docs/noclip/intro.gif)
-# NOCLIP 1.0.1 · Guide des fonctionnalités
+# NOCLIP 1.1.0 · Guide des fonctionnalités
 
 [Accueil et installation](README.md) · [Commandes](#commandes) · [Moteurs](#les-23-moteurs) · [Modulation](#modulation) · [Effets](#effets-et-filtres) · [Séquenceur](#séquenceur) · [USB](#audio-usb-et-mixeur) · [MIDI](#midi) · [Réglages](#personnalisation) · [Sauvegardes](#sons-projets-et-éditeur)
 
@@ -119,28 +119,61 @@ Les 15 modes sont UP, DN, UPDN, RND, ORD, REPEAT, DNUP, UP+8, CONV, DIVG, PINKY,
 
 ## Séquenceur
 
-### Écrire et déplacer les notes
+![Écriture dans le motif A](docs/noclip/notes-edit.png) ![Alternance automatique des motifs](docs/noclip/pattern-auto.png)
 
-Ouvre **SEQ → NOTES**. Le clavier du FM-1 ou un clavier MIDI inscrit une note ou un accord au pas courant. Les barres indiquent les durées, le contour blanc identifie la note sélectionnée et le trait mobile suit la lecture. **PRESETS** affiche 8, 16, 32 ou 64 pas.
+Appuie sur **SEQ** puis tourne **SELECT** pour passer de **NOTES** à **PATTERN**. Un nouvel appui sur SEQ passe aussi d’une page à l’autre.
 
-| Commande | Fonction |
+### Jouer et écrire
+
+Par défaut, le clavier et le MIDI permettent de jouer sans modifier le motif quand REC est désactivé. Appuie brièvement sur **EDIT** depuis l’une des deux pages pour ouvrir **NOTES** en écriture. L’écran affiche **EDIT**. Joue une note ou un accord pour remplacer le contenu du pas sélectionné. Relâche les touches pour avancer. **HOME maintenu → SEQ → STEP ADVANCE** permet de désactiver cette avance.
+
+Un deuxième appui sur **EDIT** ou un changement de page ferme l’écriture. Pour effacer une note, maintiens **OCT+**, choisis **DELETE** avec K1, puis appuie sur **OCT+**.
+
+| NOTES | Fonction |
 | --- | --- |
-| K1 | Parcourir les notes, y compris chaque note d’un accord |
-| K2 | Modifier la hauteur de la note sélectionnée |
-| K3 | Allonger ou raccourcir la note |
-| K4 MOVE | Décaler la note ou l’accord d’un pas par cran. Le curseur suit et s’arrête devant une note, une liaison ou la limite du motif |
-| EDIT bref | Supprimer la note sélectionnée en conservant les autres notes de l’accord |
-| OCT+ maintenu | Ouvrir la fiche SLIDE, NUDGE, FILL, MOVE, COPY, DELETE. K1 choisit la ligne, K2 règle la valeur, OCT+ exécute et OCT− ferme |
+| PRESETS | Zoom de 8, 16, 32 ou 64 pas |
+| K1 | Parcourir les notes, y compris les voix d’un accord |
+| K2 en édition | Modifier la hauteur |
+| K3 en édition | Modifier la durée |
+| K4 en édition | Déplacer une note ou un accord |
+| OCT+ maintenu en édition | Ouvrir la fiche SLIDE, NUDGE, FILL, MOVE, COPY, DELETE. K1 choisit la ligne, K2 règle la valeur, OCT+ exécute et OCT− ferme |
+| EDIT + OCT− / OCT+ | Annuler / rétablir |
 
-**SEQ → PATTERN** règle longueur, division, swing et durée des notes. Dans **HOME maintenu → SEQ**, désactive STEP ADVANCE pour réécrire un accord sur place sans avancer au relâchement.
+### Deux motifs A et B
 
-### Enregistrer et jouer en direct
+**PATTERN** conserve les réglages de longueur, division, swing et durée des notes. Le premier accès à B ou au mode AUTO crée B en copiant A. Les deux motifs partagent le son et le tempo.
 
-- **REC** enregistre le jeu dans le motif. **Attention, maintenir REC efface le motif.**
-- **SEQ maintenu** répartit les 16 pas sur les touches. Maintiens également un pas pour régler la note avec K1, la vélocité de 1 à 127 avec K2, les répétitions avec K3 et le décalage temporel avec K4. PRESETS permet de verrouiller un paramètre sur le pas.
-- **EDIT + OCT−** annule la dernière modification du motif. **EDIT + OCT+** la rétablit.
-- **GLO, EDIT et SEL** ouvrent leurs pages sur un appui bref. Les maintenir laisse le clavier jouable sans ouvrir de menu. **SHIFT + GLO** ouvre toujours le mixeur.
-- **FX et SAVE maintenus** laissent le clavier jouable.
+| Sur PATTERN | Action |
+| --- | --- |
+| PRESETS gauche / droite | Choisir A / B en mode manuel |
+| SHIFT + PRESETS droite | AUTO enchaîne A → B → A à la fin de chaque motif |
+| SHIFT + PRESETS gauche | MAN répète le motif en cours |
+
+À l’arrêt, le changement est immédiat. En lecture, **A>B** ou **B>A** indique un changement prévu à la fin de la boucle. Reviens au motif actif pour annuler. L’enregistrement suspend l’alternance. Pour modifier un motif précis, passe en MAN et sélectionne-le avant d’appuyer sur EDIT.
+
+**Seul le motif actif est sauvegardé.** Il revient en A au chargement. L’autre motif est temporaire et disparaît au changement de projet ou à l’extinction.
+
+**REC** enregistre en direct indépendamment du mode EDIT. **Attention, maintenir REC jusqu’au bout efface le motif actif.** Maintenir SEQ laisse le clavier jouable.
+
+### Punch-in FX
+
+Un appui bref sur **FX** ouvre les pages d’effets habituelles. Maintiens **FX** et joue sur les neuf touches noires intérieures pour transformer le son du synthé en direct. Les touches blanches restent jouables et les deux touches SHIFT conservent leurs fonctions.
+
+![Écran PUNCH avec Reverse actif](docs/noclip/punch.png)
+
+| Touches physiques de gauche à droite | Effets dans le même ordre |
+|---|---|
+| Sol♯3 · La♯3 · Do♯4 | Répétition 1/8 · Répétition 1/16 · Stutter accéléré |
+| Ré♯4 · Fa♯4 · Sol♯4 | Reverse · Tape Stop · Half Speed |
+| La♯4 · Do♯5 · Ré♯5 | Crush · Gate · Wobble |
+
+Pour essayer **Stutter**, maintiens FX et Do♯4 puis joue une note blanche. Les répétitions accélèrent par paliers. Pour **Crush**, maintiens FX et La♯4 pendant une note et tourne K3 pour doser la réduction de résolution.
+
+La dernière touche noire pressée prend la main. Relâche cette touche ou **FX** pour revenir au son direct. Les LED indiquent les touches disponibles et la touche active. Les gestes d’effet ne sont pas enregistrés dans le motif.
+
+Pendant le maintien de **FX**, **K1** filtre le son de l’effet (passe-bas à gauche, passe-haut à droite), **K2** règle la vitesse (×0,5 à ×4), **K3** l’intensité et **K4** le mélange entre son direct et effet. Les réglages sont communs aux neuf effets et restent en mémoire jusqu’au redémarrage.
+
+Les boucles utilisent une mémoire mono de 0,74 seconde à fréquence réduite. Si la durée demandée dépasse cette capacité, le firmware la divise par deux autant de fois que nécessaire pour rester dans le tempo.
 
 ## Audio USB et mixeur
 
@@ -208,7 +241,7 @@ Maintiens HOME, tourne SELECT pour changer de section et utilise K1 à K4 sous l
 
 | Section | Options |
 | --- | --- |
-| SCREEN | Couleur, zoom et accélération des potentiomètres. La liste COLOR s’arrête à GREEN et MONO |
+| SCREEN | Accent, zoom et accélération des potentiomètres. K1 choisit GREEN, GOLD, CORAL, CYAN, LILAC, PINK ou WHITE pour la courbe HOME et les repères du séquenceur. Le texte et les couleurs des potentiomètres restent fixes |
 | LIGHTS | Intensité OFF, LOW, MID ou HIGH. Éclairage du clavier éteint, Do seuls, touches blanches ou toutes les touches. Éclairage des notes jouées |
 | AUDIO | Coupe-bas du haut-parleur, audio USB MASTER ou FULL, liaison série USB, fréquence AUTO, 44,1 ou 48 kHz |
 | SEQ | Avance automatique après saisie d’un pas |

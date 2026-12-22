@@ -12,10 +12,10 @@
 /* Clipper 0.3: no full-screen visualiser (its code and its 5.5 KB of the pool go to the synth); HOME keeps its scope */
 #define VIS_N 1u
 static const char *const VIS_NAME[VIS_N] = {"OFF"};
-static int vis_shown(void) { return 0; }
-static void vis_open(void) {}
-static void vis_draw(void) {}
-static void vis_select(int32_t s) { (void)s; }
+UI_SMALL static int vis_shown(void) { return 0; }
+UI_SMALL static void vis_open(void) {}
+UI_SMALL static void vis_draw(void) {}
+UI_SMALL static void vis_select(int32_t s) { (void)s; }
 #else
 #define VIS_N 12u
 static const char *const VIS_NAME[VIS_N] = {"OSCILLOSCOPE", "SPECTRUM", "SPECTROGRAM", "LISSAJOUS", "VU METERS",
@@ -44,27 +44,20 @@ static struct {
 static const uint8_t VIS_EDGE[33] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 25, 29, 35,
                                      41, 49, 58, 69, 82, 98, 116, 138, 164, 195, 232};
 
-static int vis_shown(void)   /* (over the TRACKS screen; Clipper: over HOME) */
+UI_SMALL static int vis_shown(void)   /* (over the TRACKS screen; Clipper: over HOME) */
 {
     return vis_on && !ui.menu && (CLIPPER_SYNTH ? ui.home : !ui.home && cur_page()->scope == SC_TRK);
 }
-static void vis_open(void)
+UI_SMALL static void vis_open(void)
 {
     vis_on = 1;
     vis_name_t = 30;
     ui.force = 1;
 }
-static int32_t isin(uint32_t a) { return SINE[a & 1023u]; }          /* a: 1024 a turn; Q15 */
-static int32_t icos(uint32_t a) { return SINE[(a + 256u) & 1023u]; }
-static uint16_t mix565(uint16_t a, uint16_t b, int32_t k)              /* a -> b, k 0..256 */
-{
-    int32_t r = (a >> 11) + ((((b >> 11) - (a >> 11)) * k) >> 8);
-    int32_t g = ((a >> 5) & 63) + (((((b >> 5) & 63) - ((a >> 5) & 63)) * k) >> 8);
-    int32_t bl = (a & 31) + ((((b & 31) - (a & 31)) * k) >> 8);
-    return (uint16_t)(r << 11 | g << 5 | bl);
-}
+UI_SMALL static int32_t isin(uint32_t a) { return SINE[a & 1023u]; }          /* a: 1024 a turn; Q15 */
+UI_SMALL static int32_t icos(uint32_t a) { return SINE[(a + 256u) & 1023u]; }
 /* |x| (Q15) -> 0..1000 over 48 dB (8 log2: 6 dB a step of 8) */
-static int32_t vis_lvl(int32_t a)
+UI_SMALL static int32_t vis_lvl(int32_t a)
 {
     int32_t lg = 0, v;
     if (a < 0)
@@ -78,7 +71,7 @@ static int32_t vis_lvl(int32_t a)
 }
 
 /* ---- drawing helpers (canvas coordinates; cv_oy picks the band) ---- */
-static void vis_ellipse(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t c)
+UI_SMALL static void vis_ellipse(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t c)
 {
     int32_t y;
     if (rx < 1 || ry < 1)
@@ -91,7 +84,7 @@ static void vis_ellipse(int32_t cx, int32_t cy, int32_t rx, int32_t ry, uint16_t
             cv_rect(cx - w + 1, cy + y, 2 * w - 1, 1, c);
     }
 }
-static void vis_circle(int32_t cx, int32_t cy, int32_t r, uint16_t c)  /* an outline */
+UI_SMALL static void vis_circle(int32_t cx, int32_t cy, int32_t r, uint16_t c)  /* an outline */
 {
     int32_t x = r, y = 0, e = 1 - r;
     while (x >= y) {
@@ -104,13 +97,13 @@ static void vis_circle(int32_t cx, int32_t cy, int32_t r, uint16_t c)  /* an out
             e += 2 * (y - --x) + 1;
     }
 }
-static void vis_thick(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)   /* 2 px */
+UI_SMALL static void vis_thick(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)   /* 2 px */
 {
     cv_line(x0, y0, x1, y1, c);
     cv_line(x0, y0 + 1, x1, y1 + 1, c);
 }
 /* a polygon, points in 1/16 px (n <= 8), filled by scan lines (even-odd) inside the band */
-static void vis_poly(const int32_t *px, const int32_t *py, uint32_t n, uint16_t c)
+UI_SMALL static void vis_poly(const int32_t *px, const int32_t *py, uint32_t n, uint16_t c)
 {
     int32_t y0 = 0x7FFFFFFF, y1 = -0x7FFFFFFF, y;
     uint32_t i;
@@ -138,7 +131,7 @@ static void vis_poly(const int32_t *px, const int32_t *py, uint32_t n, uint16_t 
     }
 }
 /* a seven-segment digit, the unlit segments faintly there (an LCD) */
-static void vis_seg(int32_t x, int32_t y, int32_t w, int32_t h, int32_t t, int ch, uint16_t c)
+UI_SMALL static void vis_seg(int32_t x, int32_t y, int32_t w, int32_t h, int32_t t, int ch, uint16_t c)
 {
     static const uint8_t SEG[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};   /* gfedcba */
     uint32_t m = ch >= 0 && ch <= 9 ? SEG[ch] : 0u;
@@ -155,13 +148,13 @@ static void vis_seg(int32_t x, int32_t y, int32_t w, int32_t h, int32_t t, int c
 
 /* ---- the frame's data ---- */
 /* beats since PLAY in 1/256 (stopped: a free count at the tempo, for what moves anyway) */
-static uint32_t vis_beat_q8(void)
+UI_SMALL static uint32_t vis_beat_q8(void)
 {
     if (song.playing)
         return clk_beat * 256u + clk_pos / (BEAT_U / 256u);
     return vs.free_q8;
 }
-static void vis_fft(void)
+UI_SMALL static void vis_fft(void)
 {
     uint32_t i, j = 0, bit, len;
     for (i = 0; i < VIS_FFT; i++) {                 /* Hann window */
@@ -193,7 +186,7 @@ static void vis_fft(void)
     }
 }
 /* the 32 bands of the last FFT, 0..1000 (60 dB under a full-scale sine) */
-static void vis_bands(int16_t *out)
+UI_SMALL static void vis_bands(int16_t *out)
 {
     uint32_t k, i;
     for (k = 0; k < 32u; k++) {
@@ -215,7 +208,7 @@ static void vis_bands(int16_t *out)
     }
 }
 
-static void vis_update(void)
+UI_SMALL static void vis_update(void)
 {
     uint32_t i, w, hit, now = fm1_ms;
     int32_t pk[4], mpk = 0;
@@ -347,7 +340,7 @@ static void vis_update(void)
 }
 
 /* ---- the styles (each draws the whole screen; called once per band) ---- */
-static void vis_scope(void)
+UI_SMALL static void vis_scope(void)
 {
     uint32_t i0 = 0, i;
     int32_t py = 0;
@@ -363,14 +356,14 @@ static void vis_scope(void)
         int32_t y = 120 - vis_l[i0 + i] * 100 / (vs.scale ? vs.scale : 1);
         y = clamp(y, 2, 237);
         if (i) {
-            cv_line((int32_t)i - 1, py - 1, (int32_t)i, y - 1, TE_DIM[0]);
-            cv_line((int32_t)i - 1, py + 2, (int32_t)i, y + 2, TE_DIM[0]);
-            vis_thick((int32_t)i - 1, py, (int32_t)i, y, TE_COL[0]);
+            cv_line((int32_t)i - 1, py - 1, (int32_t)i, y - 1, C_ACCENT_DIM);
+            cv_line((int32_t)i - 1, py + 2, (int32_t)i, y + 2, C_ACCENT_DIM);
+            vis_thick((int32_t)i - 1, py, (int32_t)i, y, C_ACCENT);
         }
         py = y;
     }
 }
-static void vis_spectrum(void)
+UI_SMALL static void vis_spectrum(void)
 {
     uint32_t k;
     for (k = 0; k < 32u; k++) {
@@ -392,7 +385,7 @@ static uint16_t vis_heat(uint32_t v)               /* 0..255: black, blue, green
         return ST[4];
     return mix565(ST[k - 1u], ST[k], (int32_t)((v - AT[k - 1u]) * 256u / (AT[k] - AT[k - 1u])));
 }
-static void vis_spectrogram(void)
+UI_SMALL static void vis_spectrogram(void)
 {
     uint32_t r, c;
     for (r = 0; r < VIS_SG_H; r++) {
@@ -408,7 +401,7 @@ static void vis_spectrogram(void)
     cv_text(132, 2, &FONT_S, "1k", C_DIM);
     cv_text(196, 2, &FONT_S, "4k", C_DIM);
 }
-static void vis_lissajous(void)
+UI_SMALL static void vis_lissajous(void)
 {
     uint32_t f, i;
     static const uint16_t COLS[3] = {RGB(10, 66, 38), RGB(20, 136, 76), RGB(30, 204, 112)};
@@ -423,7 +416,7 @@ static void vis_lissajous(void)
     cv_text(6, 112, &FONT_S, "L", C_DIM);
     cv_text(226, 112, &FONT_S, "R", C_DIM);
 }
-static void vis_meters(void)
+UI_SMALL static void vis_meters(void)
 {
     uint32_t i, k;
     for (i = 0; i < 5u; i++) {
@@ -440,7 +433,7 @@ static void vis_meters(void)
         cv_text(x0 + 13, 216, &FONT_S, lab, c);
     }
 }
-static void vis_ring(void)
+UI_SMALL static void vis_ring(void)
 {
     int32_t k = vs.kick, r0 = 52 + k * 18 / 255, rc = r0 * 6 / 10, sc = vs.peak > vs.scale ? vs.peak : vs.scale;
     int32_t px = 0, py = 0, i;
@@ -457,7 +450,7 @@ static void vis_ring(void)
         px = x, py = y;
     }
 }
-static void vis_tape(void)
+UI_SMALL static void vis_tape(void)
 {
     uint32_t bq = vis_beat_q8(), s;
     int32_t prog = (int32_t)((song.playing ? clk_beat * 256u + clk_pos / (BEAT_U / 256u) : 0u) % (118u * 256u)) * 1000 /
@@ -493,7 +486,7 @@ static void vis_tape(void)
     cv_text(232 - text_w(&FONT_S, b), 24, &FONT_S, b, TE_COL[3]);
     cv_text(8, 220, &FONT_S, "tape", C_DIM);
 }
-static void vis_lcd(void)
+UI_SMALL static void vis_lcd(void)
 {
     uint32_t bpm = (uint32_t)song.g[G_BPM], beat = song.playing ? clk_beat : 0u, bar = beat / 4u + 1u, k, i;
     vis_seg(18, 30, 44, 76, 7, bpm >= 100u ? (int)(bpm / 100u) : -1, C_WHITE);
@@ -511,7 +504,7 @@ static void vis_lcd(void)
             cv_rect(18 + (int32_t)k * 15, 186 + (int32_t)i * 12, 13, 9,
                     (int32_t)k < vs.lvl[i] * 14 / 1000 + (vs.lvl[i] > 0) ? TE_COL[i] : RGB(30, 30, 34));
 }
-static void vis_bounce(void)
+UI_SMALL static void vis_bounce(void)
 {
     uint32_t i;
     for (i = 0; i < 4u; i++) {
@@ -526,7 +519,7 @@ static void vis_bounce(void)
     }
     cv_rect(8, 212, 224, 2, C_LINE);
 }
-static void vis_orbit(void)
+UI_SMALL static void vis_orbit(void)
 {
     static const uint8_t RAD[4] = {42, 62, 82, 102}, PER[4] = {1, 2, 4, 8};
     uint32_t bq = vis_beat_q8(), i, k;
@@ -544,7 +537,7 @@ static void vis_orbit(void)
     }
     vis_ellipse(120, 120, rs, rs, C_WHITE);
 }
-static void vis_wires(void)
+UI_SMALL static void vis_wires(void)
 {
     uint32_t i, x;
     for (i = 0; i < 4u; i++) {
@@ -565,7 +558,7 @@ static void vis_wires(void)
 }
 /* the logo (tools/gen_logo.py at 0.86, centred on 120, 112), alive: the dial is the master, the sail's four
  * bands the tracks (growing with their level, flashing on a note), the boat rocks on the master's wave */
-static void vis_sloop(void)
+UI_SMALL static void vis_sloop(void)
 {
     static const int16_t BAND[4][4] = {{691, 1035, 1659, 1938}, {1118, 1462, 2006, 2285}, {1544, 1888, 2353, 2632},
                                        {1971, 2315, 2700, 2980}};   /* y0, y1, x right at y0, at y1 (1/16 px) */
@@ -604,12 +597,12 @@ static void vis_sloop(void)
         int32_t s = x ? (vis_l[x - 1] + 2 * vis_l[x] + vis_l[x + 1]) / 4 : vis_l[0];   /* (smoothed: a sea, not a hiss) */
         int32_t y = 182 + s * 5 / sc + ((isin((uint32_t)(x * 9) + bq) * 3) >> 15);
         cv_rect(x, y, 1, 240 - y, RGB(12, 34, 76));
-        cv_rect(x, y, 1, 2, TE_COL[0]);
+        cv_rect(x, y, 1, 2, C_ACCENT);
     }
 }
 
 /* the visualiser, every other frame: the update, then both bands */
-static void vis_draw(void)
+UI_SMALL static void vis_draw(void)
 {
     uint32_t pass;
     if (!vis_shown_last || ui.force) {
@@ -654,7 +647,7 @@ static void vis_draw(void)
         vis_name_t--;
 }
 /* SELECT on the visualiser: the next / previous style (round) */
-static void vis_select(int32_t s)
+UI_SMALL static void vis_select(int32_t s)
 {
     vis_style = (uint8_t)((vis_style + (s > 0 ? 1u : VIS_N - 1u)) % VIS_N);
     vis_name_t = 30;

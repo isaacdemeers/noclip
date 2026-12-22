@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NOCLIP · Étude du séquenceur live</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111315;color:#e9eaeb;font:16px/1.55 system-ui,sans-serif}
+main{width:min(980px,92%);margin:42px auto 80px}h1,h2,h3{line-height:1.13;letter-spacing:-.03em}h1{font-size:clamp(35px,6vw,65px);margin:18px 0}h2{font-size:28px;margin:42px 0 16px}h3{font-size:19px}
+p,li,td{color:#c1c6cc}p{max-width:79ch}strong,b,th{color:white}a,small{color:#00f89c}small,button,code{font:600 13px ui-monospace,monospace}small{letter-spacing:.1em}
+section{border-top:1px solid #373b40;margin-top:32px}.demo{display:grid;grid-template-columns:1fr 1.15fr;gap:28px;align-items:center;padding:24px;background:#1a1d21;border-radius:20px;margin-top:24px}
+canvas{display:block;width:100%;max-width:390px;margin:auto;image-rendering:pixelated;background:black;border:10px solid #08090a;border-radius:16px}
+button{color:white;padding:13px 15px;border:1px solid #555d64;background:#262b30;border-radius:8px;cursor:pointer}
+button:hover,button:focus-visible{border-color:white}button[aria-pressed=true]{color:#111;background:#00f89c;border-color:#00f89c}
+.controls{display:flex;flex-wrap:wrap;gap:8px}#state{min-height:3em;color:white}table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:12px 10px 12px 0;vertical-align:top;border-bottom:1px solid #383d42}th:first-child{width:24%}
+li{margin:9px 0}ol,ul{padding-left:22px}details{margin-top:24px}summary{cursor:pointer}code{color:#e5c986;overflow-wrap:anywhere}
+@media(max-width:720px){.demo{grid-template-columns:1fr;padding:15px;gap:12px}main{margin-top:22px}td,th{font-size:14px}canvas{max-width:300px}}
+</style>
+<main>
+<small>NOCLIP &nbsp; / &nbsp; FM-1 &nbsp; / &nbsp; ÉTUDE UX · 01</small>
+<h1>Garder le fil en live</h1>
+<p>Le musicien doit pouvoir quitter l’écran des yeux, improviser, puis retrouver en un regard <strong>le motif entendu, la position dans la boucle et ce qui va changer</strong>. Ma première recommandation est de séparer le jeu au clavier de la saisie des notes.</p>
+<div class="demo">
+<canvas id="lcd" width="240" height="240" aria-label="Maquette du FM-1 avec position, motif actif, prochain motif et progression sur quatre mesures"></canvas>
+<div><small>MAQUETTE INTERACTIVE · 240 × 240</small>
+<h3>Essai en quatre mesures</h3>
+<p>Lance la lecture. Demande B au milieu d’une mesure, puis passe sur FX. La position reste visible pendant l’effet et B arrive au premier temps suivant. Demande à nouveau le même motif en attente pour annuler.</p>
+<div class="controls"><button id="play">▶ PLAY</button><button id="pa">A</button><button id="pb">B</button><button id="fx">FX</button><button id="edit">NOTES</button><button id="reset">Repartir</button></div>
+<p id="state" role="status"></p>
+<p>Simulation visuelle sans audio ni connexion au FM-1. FX simule un maintien. NOTES montre un curseur fixe au pas 5. Les contrôles A/B représentent ici le geste sur K1. Aucun changement de séquenceur dans le firmware de test.</p>
+</div></div>
+<section><h2>Ce qui fait perdre le fil aujourd’hui</h2>
+<table><tr><th>Situation</th><th>Fonctionnement actuel</th><th>Conséquence sur scène</th></tr>
+<tr><th>Improviser</th><td>Sur NOTES, la première touche peut remplacer le pas courant, même avec REC éteint. La saisie MIDI peut aussi écrire.</td><td>Une note jouée pour essayer un son peut modifier la boucle. STEP ADVANCE désactivé empêche l’avance, mais laisse l’écriture active.</td></tr>
+<tr><th>Suivre 64 pas</th><td>Le piano roll suit le curseur. À un zoom de 16 pas, avec le curseur sur 5, le trait de lecture disparaît pendant les pas 17 à 64. La bande du bas peut aussi rester sur la première banque.</td><td>La lecture est invisible pendant trois quarts du cycle. Curseur et lecture utilisent aussi le même petit marqueur blanc en bas.</td></tr>
+<tr><th>Jouer avec FX</th><td>PUNCH remplace la page et ses repères temporels.</td><td>Le moment où relâcher un effet ou préparer un changement devient difficile à anticiper.</td></tr>
+<tr><th>Corriger un accord</th><td>K1 traverse les notes d’un accord avant de passer au pas suivant. K2 modifie une hauteur. K3 agit sur la durée du groupe et K4 déplace le groupe.</td><td>Un cran a un résultat différent selon le contenu. L’écran donne deux fois la position, sous NOTE et MOVE, sans préciser la portée de l’édition.</td></tr>
+<tr><th>Récupérer une erreur</th><td>REC maintenu environ deux secondes efface le motif. L’annulation conserve une session de notes, de décalages et de longueur. Elle omet les conditions FILL et les verrouillages.</td><td>Après déplacement puis annulation, un paramètre peut rester sur le mauvais pas. Ajouter des opérations en bloc exige d’abord une annulation complète.</td></tr>
+</table>
+<p><strong>Astuce utilisable dès maintenant.</strong> Pour improviser, reviens sur HOME avec REC éteint. Pour surveiller un long motif dans NOTES, élargis la vue avec PRESETS. À 64 pas, la vue d’ensemble est utile mais chaque pas ne représente plus que trois à quatre pixels.</p></section>
+<section><h2>01 &nbsp; Une vue LIVE toujours lisible</h2>
+<p>Proposition pour le premier essai sur appareil. Un appui bref sur SEQ depuis une autre famille ouvre LIVE. SELECT parcourt LIVE, NOTES et PATTERN. SEQ depuis NOTES ou PATTERN ramène directement à LIVE. Conserver les raccourcis mémorisés et le comportement de SEQ maintenu, sans menu supplémentaire.</p>
+<ul>
+<li><strong>En haut</strong>, réserver une bande fixe de 20 pixels au transport, à l’état PLAY / ARM / REC et au tempo. En synchronisation externe, afficher EXT et signaler l’attente d’horloge. Les messages temporaires ne doivent pas masquer la position.</li>
+<li><strong>Au centre</strong>, faire suivre à LIVE la banque audible de 16 pas. Laisser NOTES centrée sur la sélection. Un trait plein indique la lecture, un contour indique l’édition. Ajouter un liseré sombre à la sélection avec WHITE. Aucun déplacement forcé pendant une édition.</li>
+<li><strong>En bas</strong>, conserver une vue compacte de tout le cycle sur HOME, LIVE, NOTES et PUNCH. Sur PUNCH, réserver 12 pixels entre le titre et les pads en réduisant la hauteur des tuiles. Tester une pulsation lumineuse sur PLAY seulement, sans concurrencer les notes ou les neuf LED FX.</li>
+<li><strong>Temps musical</strong> — la maquette utilise 64 doubles croches en 4/4. Calculer les temps depuis l’horloge réelle. Pour 13 pas, des triolets ou une autre division, afficher le pas et la longueur exacte. Un groupe graphique de 16 pas ne représente pas toujours une mesure.</li>
+</ul>
+<h3>Gestes proposés pour le live</h3>
+<table><tr><th>Commande</th><th>Effet proposé</th><th>Retour immédiat</th></tr>
+<tr><th>Clavier / MIDI</th><td>En LIVE, jouer sans écrire tant que l’enregistrement est désactivé. En NOTES, afficher STEP WRITE quand les touches écrivent.</td><td>PLAY, WRITE, ARM et REC occupent la même zone. Le rouge reste réservé à REC dans cette zone.</td></tr>
+<tr><th>PLAY / REC</th><td>PLAY conserve le transport. REC bref garde la prise live. En lecture, neutraliser l’effacement long. Déplacer CLEAR vers SAVE → TOOLS, avec confirmation et annulation.</td><td>ARM indique le départ prévu, REC confirme l’écriture effective. En externe, ne pas annoncer un départ avant réception du signal.</td></tr>
+<tr><th>K1 · NEXT</th><td>Préparer A ou B. Revenir au motif actif annule. La deuxième demande remplace la première.</td><td>A reste visible jusqu’au changement. B apparaît à droite avec le nombre de temps restants.</td></tr>
+<tr><th>K2 · SYNC</th><td>Choisir la prochaine mesure ou la fin du cycle. Par défaut, la fin du cycle préserve la phrase. La maquette montre le mode mesure.</td><td>BAR ou END. En BAR, le nouveau motif repart au pas 1, même si le précédent était plus long.</td></tr>
+<tr><th>K3 · FILL</th><td>Armer une variation pour la prochaine mesure. Utiliser les conditions FILL et NO FILL existantes. Signaler un motif sans condition.</td><td>FILL NEXT puis FILL ON, extinction automatique. Annulation avant départ par rotation inverse.</td></tr>
+<tr><th>K4 · MUTE</th><td>Couper uniquement les notes issues du motif. Laisser avancer le transport, le clavier et les effets. Réouvrir sur le prochain pas.</td><td>Deux états explicites ON / MUTE. Tester le cas où une touche et le motif jouent la même hauteur.</td></tr>
+</table>
+<p>Les quatre commandes LIVE sont une cible pour la deuxième étape. Dans la première, conserver les réglages existants et tester uniquement la séparation jeu/écriture et les repères. Les gestes FX, SHIFT et EDIT + OCT restent disponibles.</p></section>
+<section><h2>02 &nbsp; Composer et varier sans arrêter</h2>
+<ol>
+<li><strong>Dupliquer A vers B</strong> depuis PATTERN, modifier B puis le programmer pendant que A continue. Confirmer tout remplacement d’un B déjà rempli. Les deux motifs partagent le son et le tempo. Afficher explicitement le motif en édition et celui qui joue. Commencer par une copie en mémoire vive, signalée VOLATILE.</li>
+<li><strong>Faciliter l’édition.</strong> Tester K1 pour avancer par pas, SHIFT + K1 pour choisir une note de l’accord, K2 hauteur, K3 durée du groupe et K4 déplacement. Comparer à l’actuel K1 qui parcourt les voix. Conserver la possibilité d’atteindre les silences et distinguer un pas lié. Indiquer NOTE 2/3 ou CHORD selon l’action.</li>
+<li><strong>Rendre le groove accessible.</strong> Ajouter une page GROOVE avec K1 pas, K2 vélocité du pas, K3 répétitions de la note ×1 à ×4 et K4 décalage. Réutiliser les données de l’éditeur. Montrer la valeur et la portée avant de tourner. Laisser les générateurs complexes dans l’éditeur dans un premier temps.</li>
+<li><strong>Accélérer la construction.</strong> Priorité à doubler 8 → 16 → 32 → 64 pas, puis copier une zone, transposer et décaler circulairement. Prévisualiser les conflits et refuser une copie partielle si le nombre de verrous dépasse la capacité.</li>
+<li><strong>Conserver le jeu humain.</strong> Afficher la quantification dans l’écran REC. Pour la suite, tester une correction de timing progressive sur une copie, avec écoute A/B. Une probabilité indépendante par pas et l’enregistrement des Punch FX nécessitent une étude de stockage supplémentaire.</li>
+</ol></section>
+<section><h2>03 &nbsp; Ordre de réalisation</h2>
+<table><tr><th>Lot</th><th>Contenu et dépendances</th><th>Critère pour poursuivre</th></tr>
+<tr><th>1 · Repères</th><td>LIVE, bande de lecture, protection de l’écriture et de l’effacement. Conserver les identifiants de pages existants. Séparer la saisie locale et MIDI de l’affichage.</td><td>Improviser 4 cycles sans modifier un seul octet du motif. Identifier le temps et la position après 5 secondes dans FX.</td></tr>
+<tr><th>2 · Sécurité</th><td>Annuler/restaurer aussi FILL et les verrous, grouper les tours de potentiomètre. Vérifier la restitution des valeurs de synthèse déjà verrouillées.</td><td>Déplacement puis annulation reproduisent toutes les données d’origine. Test en lecture, avec notes liées et accords.</td></tr>
+<tr><th>3 · Performance</th><td>A/B temporaire, changement programmé, fill et mute. Préparer hors du traitement audio. Appliquer le changement sur la grille audio.</td><td>100 transitions internes et MIDI, y compris arrêt avant bascule, note tenue, queue de réverbération et demande annulée. Aucune note bloquée ni double attaque.</td></tr>
+<tr><th>4 · Édition</th><td>Nouvelle navigation si validée, GROOVE, duplication et édition de zone. Étudier ensuite la sauvegarde A/B et la compatibilité des projets.</td><td>Modifier la deuxième voix d’un accord et dupliquer 16 pas sans perdre la lecture. Aller-retour éditeur et ancien projet sans perte.</td></tr></table>
+<h3>Budget technique</h3>
+<p>Le moteur actuel propose 1 à 64 pas, quatre notes par pas, une vélocité commune, des niveaux et répétitions par note, un décalage de −32 à +31 unités de 1/64 de pas et 24 verrous par piste. Une copie brute représente <strong>816 octets</strong> pour 640 octets de pas, 64 de décalages, 16 de conditions et 96 de verrous. Ajouter les réglages du motif, l’alignement et la gestion du changement. Ce calcul ne garantit pas la disponibilité dans la zone mémoire visée.</p>
+<p>Avant toute sauvegarde permanente, définir le comportement de STOP, du chargement d’un projet, des commandes MIDI et de la synchronisation avec l’éditeur. Les raccourcis existants dépendent des indices de pages. Mesurer aussi la charge écran avec 64 pas, Punch FX, réverbération et USB actifs. Un rafraîchissement de bande doit suffire à chaque pas.</p>
+<h3>Test à faire avant de figer les commandes</h3>
+<p>Sur un même motif de 64 pas à 120 BPM, comparer la version actuelle et le prototype. Regarder ailleurs pendant cinq secondes, revenir sur le premier temps, improviser un accord, faire un Stutter puis retrouver le pas 5 pour le modifier. Relever les erreurs d’écriture, le temps nécessaire pour retrouver la position et les changements de page. Viser zéro modification involontaire et une reprise de repère en moins d’une seconde. Ce sont des objectifs à tester.</p>
+<details><summary>Base de l’étude et limites</summary><p>Audit local du code et des rendus de simulation de NOCLIP. Aucun test utilisateur sur scène. Les propositions LIVE et A/B sont simulées, sans mesure de latence matérielle.</p>
+<ul><li><code>firmware/src/ui_draw.c</code> · graph_roll, draw_foot, draw_columns</li>
+<li><code>firmware/src/ui_input.c</code> · seq_entry, midi_entry, holds_input, note_move, shortcut_input</li>
+<li><code>firmware/src/ui.c</code> · cursor_set, note_walk, note_shift, undo_swap</li>
+<li><code>firmware/src/seq.c</code> · undo_mark, trk_grid, fill_now, ly_on</li>
+<li><code>firmware/src/core.h</code> · step_t, plock_t, NSTEP et NLOCK</li>
+<li><code>firmware/src/ui_layers.c</code> · punch_pad et layer_screen_draw</li>
+<li><code>web/editor.html</code> et <code>web/EDITOR_PROTOCOL.md</code> · outils de motifs et commandes 6–7, 37–42</li></ul></details>
+</section>
+</main>
+<script>
+const el=id=>document.getElementById(id), ctx=el('lcd').getContext('2d')
+const mint='#00f89c',gold='#ffc410',gray='#9ba2a8',white='#fff',dark='#202328'
+let step=0,active='A',next='',page='LIVE',running=false,origin=0
+const patterns={A:[1,0,0,3,5,0,3,0,1,0,0,8,7,0,5,0],B:[8,0,5,0,3,1,0,3,0,0,7,8,10,0,7,5]}
+function box(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+function label(s,x,y,c=white,n=12){ctx.fillStyle=c;ctx.font='bold '+n+'px monospace';ctx.fillText(s,x,y)}
+const pad=n=>String(n).padStart(2,'0')
+function draw(){
+ const local=step%16, bank=step>>4, beat=(local>>2)+1
+ box(0,0,240,240,'black')
+ label(running?'▶ 120':'■ 120',7,15);label(page,92,15);label('PLAY',196,15,mint)
+ box(6,22,228,1,dark)
+ label(active,7,54,mint,30)
+ label(next?'→ '+next+'  '+(4-beat+1)+'T':'—',35,49,next?gold:gray,14)
+ label('M'+(bank+1)+'/4',130,38,gray)
+ label(pad(step+1)+'/64',130,56,white,16)
+ label(beat,211,54,white,29)
+ for(let i=0;i<64;i++){
+   let x=8+i*3+12*(i>>4)
+   box(x,68,2,6,i===step?white:i<step?mint:dark)
+   if(i===step)box(x-1,65,4,12,white)
+ }
+ if(page==='FX'){
+   const names=['1/8','1/16','STUTTER','REVERSE','STOP','HALF','CRUSH','GATE','WOBBLE']
+   names.forEach((s,i)=>{let x=6+77*(i%3),y=85+32*Math.floor(i/3);box(x,y,74,29,i===2?mint:dark);label(s,x+7,y+19,i===2?'black':white)})
+ } else {
+   const view=page==='NOTES'?0:bank
+   label(pad(view*16+1)+' – '+pad(view*16+16),7,95,gray)
+   label(page==='NOTES'?'EDIT 05':'FOLLOW',178,95,gray)
+   for(let i=0;i<16;i++){
+     let x=8+14*i,note=patterns[active][i]
+     box(x,102,1,75,i%4===0?'#555':dark)
+     if(note)box(x+2,170-note*6,11,5,mint)
+   }
+   if(view===bank)box(8+14*local,100,2,80,white)
+   if(page==='NOTES'){ctx.strokeStyle=white;ctx.strokeRect(64.5,102.5,13,74)}
+ }
+ const knobs=page==='FX'?['FILTER','RATE','DEPTH','MIX']:page==='LIVE'?['NEXT','SYNC','FILL','MUTE']:['STEP','PITCH','LEN','MOVE']
+ const vals=page==='FX'?['0','×1','100','100']:page==='LIVE'?[next||active,'BAR','OFF','OFF']:['05','F4','1','05']
+ knobs.forEach((k,i)=>{const x=i*59+7,c=[mint,gold,'#ff4838','#00d4ff'][i];box(x,191,49,2,c);label(k,x,208,c);label(vals[i],x,229,white,15)})
+ for(const [id,on] of [['pa',active==='A'],['pb',active==='B'],['fx',page==='FX'],['edit',page==='NOTES'],['play',running]])el(id).setAttribute('aria-pressed',String(on))
+ el('play').textContent=running?'Ⅱ PAUSE':'▶ PLAY'
+ const msg='Motif '+active+(next?' · '+next+' au prochain début de mesure.':' · Aucun changement en attente.')+(page==='NOTES'?' Curseur fixe au pas 5, lecture dans la bande supérieure.':'')
+ if(el('state').textContent!==msg)el('state').textContent=msg
+}
+function tick(){
+ step=(step+1)%64
+ if(next && step%16===0){active=next;next='';step=0}
+}
+function advance(now){while(running && now-origin>=125){origin+=125;tick()}}
+function loop(now){if(running && now-origin>=125){advance(now);draw()}requestAnimationFrame(loop)}
+el('play').onclick=()=>{advance(performance.now());running=!running;origin=performance.now();draw()}
+for(let id of ['A','B'])el('p'+id.toLowerCase()).onclick=()=>{advance(performance.now());next=active===id||next===id?'':id;draw()}
+for(let [id,name] of [['fx','FX'],['edit','NOTES']])el(id).onclick=()=>{page=page===name?'LIVE':name;draw()}
+el('reset').onclick=()=>{running=false;step=0;page='LIVE';active='A';next='';draw()}
+draw();requestAnimationFrame(loop)
+</script></html>

@@ -451,7 +451,7 @@ int main(int argc, char **argv)
             fx_buses(ci, di, ri, wl, wr, CTL);
         }
     }
-    /* the buttons with no layer: held, the keys play; their pages on release */
+    /* White keys play through FX and SAVE */
     {
         static const struct { uint32_t b, fam; const char *n; } B[] = {{B_FX, FAM_FX, "FX"}, {B_SAVE, FAM_SAVE, "SAVE"}};
         char what[96];
@@ -459,8 +459,8 @@ int main(int argc, char **argv)
             go_home(); frames(2);
             press(B[i].b); frames(20);                   /* held a while (longer than a tap) */
             fm1_in.notes |= 1u << 9; frames(3);
-            snprintf(what, sizeof what, "%s held + a key: the key plays (no layer)", B[i].n);
-            check(ui.layer == LY_PLAY && voices_part(0) >= 1u, what);
+            snprintf(what, sizeof what, "%s held + a key: the white key plays", B[i].n);
+            check(ui.layer == (B[i].b == B_FX ? LY_FX : LY_PLAY) && voices_part(0) >= 1u, what);
             fm1_in.notes &= ~(1u << 9); frames(2);
             release(B[i].b); frames(2);
             snprintf(what, sizeof what, "%s held with a key, let go: no page (a key was used)", B[i].n);
@@ -475,17 +475,33 @@ int main(int argc, char **argv)
         check(!ui.home && cur_page()->fam == FAM_SAVE && cur_page()->scope != SC_SONG, "SAVE tapped on HOME: the SAVE pages (no song screen)");
         ui.force = 1; frame(); ppm("clipper-save");
     }
-    /* SEQ and SEL keep their layers */
-    {
-        go_home(); frames(2);
-        press(B_SEQ); frames(24);                    /* (SLOOP 2.8.3: the layer after 0.35 s) */
-        check(ui.layer == LY_STEP, "SEQ held: the steps layer");
-        ui.force = 1; frame(); ppm("clipper-layer-steps");
-        key(0); frames(2);
-        check(trk_step_on(TSEL, 0), "SEQ held + key 1: step 1 set");
-        release(B_SEQ); frames(2);
+    go_home(); frames(3);
+    press(B_FX); frames(24);
+    for (i = 0; i < 9; ++i) {
+        fm1_in.notes = 1u << punch_keys[i]; frames(3);
+        check(ui.layer == LY_FX && punch.req == punch_fx[i] && keys_lit() == fm1_in.notes, "FX black key and LED");
+        if (i == 3) ppm("punch");
+        fm1_in.notes = 0; frames(3);
+        check(punch.req == -1, "key release ends punch");
     }
-    /* Only SEQ and ARP retain their hold layers. */
+    for (i = 0; i < 4; ++i) {
+        int before = punch_ctl[i];
+        encs[panel.enc[EN_K1 + i]] = -1; frames(2);
+        check(punch_ctl[i] < before, "punch encoder");
+        punch_ctl[i] = before;
+    }
+    fm1_in.notes = 1u << 3; frames(2);
+    release(B_FX); frames(3);
+    check(punch.req == -1 && ui.home, "FX release cancels even with key held");
+    fm1_in.notes = 0; frames(3);
+    go_home(); frames(2);
+    press(B_SEQ); frames(30);
+    check(ui.home && ui.layer == LY_PLAY && layer_now() == LY_PLAY, "SEQ hold keeps page and keyboard");
+    fm1_in.notes = 1u; frames(3);
+    check(kb_kind[0] == KS_NOTE, "SEQ hold still plays notes");
+    fm1_in.notes = 0; frames(2);
+    release(B_SEQ); frames(2);
+    check(ui.home, "SEQ release after playing does not open a page");
     {
         track_t *t = TSEL;
         uint32_t j;
@@ -494,8 +510,8 @@ int main(int argc, char **argv)
         go_home(); frames(2);
         t->p[P_SLEN] = 16; t->p[P_CHORD] = 0; song.octave = 0;
         for (j = 0; j < NSTEP; j++) step_clear(&t->step[j]);
-        const uint32_t inactive[] = {B_GLO, B_EDIT, B_SCL};
-        for (j = 0; j < 3; j++) {
+        const uint32_t inactive[] = {B_GLO, B_EDIT, B_SCL, B_SEQ};
+        for (j = 0; j < NELEM(inactive); j++) {
             press(inactive[j]); frames(80);
             check(ui.layer == LY_PLAY && layer_now() == LY_PLAY, "GLO/EDIT/SEL hold keeps keyboard playable");
             release(inactive[j]); frames(2);
@@ -568,6 +584,13 @@ int main(int argc, char **argv)
         t->step[8].n = 1; t->step[8].note[0] = 55; t->step[8].time = ST_NOTE;
         open_family(FAM_SEQ); frame();
         check(!strcmp(PAGES[ui.page].title, "NOTES"), "SEQ tapped: the NOTES page (STEP before 1.0)");
+        cursor_set(3);
+        key(7); midi_in(0x90, 62, 96); frames(2); midi_in(0x80, 62, 0); frames(2);
+        encs[panel.enc[EN_K2]] = 1; frame();
+        check(!ab.edit && !step_on(&t->step[3]) && ui.cursor == 3, "NOTES defaults to playing without writing");
+        tap(B_EDIT); frames(20);
+        check(ab.edit && !step_on(&t->step[3]), "EDIT enables entry");
+        ppm("notes-edit");
         cursor_set(0); ui.force = 1; frame();
         encs[panel.enc[EN_K1]] = 1; frame();
         ok = ui.cursor == 2u && ui.note_k == 0u;                                    /* (step 2 is the note's TIE: passed) */
@@ -653,12 +676,11 @@ int main(int argc, char **argv)
         check(!ui.sheet && song.octave == 0, "NOTES: OCT- closes the sheet (the octave stays)");
         press(B_EDIT); frames(80); release(B_EDIT); frames(2);
         check(t->step[5].n == 2u && on_notes_page(), "long EDIT does not delete a note");
-        press(B_EDIT); release(B_EDIT); frames(2);
-        check(t->step[5].n == 1u && step_on(&t->step[5]), "NOTES: EDIT tapped deletes the note under edit only");
-        press(B_EDIT); release(B_EDIT); frames(2);
-        check(!step_on(&t->step[5]) && t->step[6].time == ST_REST, "NOTES: the chord's last note: the step and its TIEs go");
-        press(B_EDIT); press(B_OCTDN); release(B_OCTDN); release(B_EDIT); frames(2);
-        check(step_on(&t->step[5]), "NOTES: EDIT + OCT- brings it back (undo)");
+        tap(B_EDIT); frames(2);
+        check(!ab.edit && t->step[5].n == 2, "EDIT turns off without deleting");
+        page_walk(1);
+        tap(B_EDIT); frames(2);
+        check(on_notes_page() && ab.edit, "EDIT on PATTERN goes directly to step entry");
         cursor_set(0); ui.force = 1; frame(); ppm("clipper-notes");
         frames(20);                                   /* (EDIT let go: KNOB 1..4 quiet 250 ms, #39) */
         /* the keys write the step under edit; STEP ADVANCE (MENU > SEQ) */
@@ -693,6 +715,55 @@ int main(int argc, char **argv)
             midi_in(0x90u, 71, 100); frames(2); midi_in(0x80u, 71, 0); frames(3);
             check(t->step[15].time != ST_NOTE || t->step[15].note[0] != 71u, "off the NOTES page, MIDI writes no step");
             frames(100);
+        }
+        {
+            track_t before = *t;
+            open_family(FAM_SEQ); page_walk(1); frame();
+            t->p[P_SLEN] = 3; t->p[P_SDIV] = 2;
+            song.g[G_BPM] = 120;
+            encs[panel.enc[EN_PRESET]] = 1; frames(2);
+            check(ab.active && !ab.automatic && trk_len(t) == 3, "first B copies A while stopped");
+            t->p[P_SLEN] = 5;
+            t->step[0].note[0] = 66;
+            tap(B_PLAY); frames(48);
+            check(ab.active && t->step[0].note[0] == 66, "manual loops B");
+            encs[panel.enc[EN_PRESET]] = -1; frame();
+            check(ab.pending && ab.active, "manual waits for end");
+            for (int f=0; f<60 && ab.active; ++f) frame();
+            check(!ab.active && trk_len(t)==3 && t->step[0].note[0] == before.step[0].note[0], "A restored");
+            fm1_in.shift=1; encs[panel.enc[EN_PRESET]]=1; frame(); fm1_in.shift=0;
+            frames(2); ppm("pattern-auto");
+            int changes=0, last=ab.active;
+            for (int f=0; f<320 && changes<8; ++f) {
+                frame();
+                if (ab.active != last) {
+                    if (t->seq_idx || trk_len(t) != (ab.active ? 5 : 3)) break;
+                    ++changes; last=ab.active;
+                }
+            }
+            check(changes==8, "AUTO alternates different lengths from step one");
+            fm1_in.shift=1; encs[panel.enc[EN_PRESET]]=-1; frame(); fm1_in.shift=0;
+            frames(60);
+            check(!ab.automatic && ab.active==last, "manual keeps current pattern");
+            tap(B_PLAY); frames(2);
+            song.g[G_SYNC] = 1;
+            fm1_in.shift=1; encs[panel.enc[EN_PRESET]]=1; frame(); fm1_in.shift=0;
+            midi_in(0xfa,0,0); frames(2);
+            changes=0; last=ab.active;
+            for (int f=0; f<200 && changes<6; ++f) {
+                midi_in(0xf8,0,0); frame();
+                if (ab.active != last) {
+                    if (t->seq_idx || !mclk_on()) break;
+                    ++changes; last=ab.active;
+                }
+            }
+            check(changes == 6, "AUTO follows MIDI clock");
+            midi_in(0xfc,0,0); frames(3);
+            song.g[G_SYNC] = 0;
+            song.g[G_BPM] = 120;
+            memset(&ab,0,sizeof ab);
+            *t=before;
+            go_home(); frame();
         }
         /* (SLOOP 2.7.2) a legato step (SF_LEG) on the instrument: the note before is held into it, the voice takes the
          * new note with no new attack; the same step without SF_LEG: the note before ends, a new attack */

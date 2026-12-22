@@ -10,8 +10,8 @@ Terminus 8x16 (BDF, SIL OFL 1.1). TTF fonts also work through render()
 Glyph format: per glyph an advance width, a bitmap width and an offset; the
 bitmap starts FONT_PAD pixels left of the pen position (room for side
 bearings); rows top to bottom. A font whose pixels are all on or off (the
-Terminus pixel font) is stored at 1 bit a pixel (5376 bytes
-instead of 21504), the glyph's rows one after the other, high bit first, each
+Terminus pixel font) is stored at 1 bit a pixel (3584 bytes before sharing identical cells and row overlaps,
+instead of 14336), the glyph's rows one after the other, high bit first, each
 glyph from a whole byte, and marked bits = 1; an anti-aliased one (TTF) stays at
 2 pixels per byte (high nibble first), alpha 0..15, bits = 0 (gfx.c cv_text).
 """
@@ -25,7 +25,7 @@ FONTS = Path(__file__).resolve().parents[1] / "assets" / "fonts"
 # anti-aliasing at their design size and enlarged by an integer factor
 SIZES = [("S", "ter-u16n.bdf", 16, 1, True, 32, 255),   # Latin-1 (Hügelton needs the umlaut)
          ("L", "ter-u16n.bdf", 16, 2, True, 32, 95)]   # values / titles: digits, signs, capitals
-PAD = 2
+PAD = 0 if SIZES[0][1].endswith(".bdf") else 2  # BDF cells already contain their bearings
 
 
 def upscale(px_, w, h, scale):
@@ -154,6 +154,16 @@ def main(out):
                     if i % 8 == 7:
                         data.append(acc)
                         acc = 0
+                # Share repeated glyphs and blank rows at adjacent cell edges.
+                packed = bytes(data[offs[-1]:])
+                del data[offs[-1]:]
+                prev = bytes(data)
+                pos = prev.find(packed)
+                if pos < 0:
+                    overlap = max(n for n in range(len(packed)) if prev.endswith(packed[:n]))
+                    pos = len(prev) - overlap
+                    data.extend(packed[overlap:])
+                offs[-1] = pos
                 unp = [15 if data[offs[-1] + i // 8] >> (7 - i % 8) & 1 else 0 for i in range(len(g))]
                 assert unp == g, "1-bit packing must give the glyph back"
                 continue

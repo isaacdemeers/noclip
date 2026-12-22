@@ -523,6 +523,15 @@ static uint32_t div_samples(uint32_t div) { return div_units(div) / (uint32_t)so
 /* length of the delay's TIME (N_DLY order) in samples at the song tempo (rounded down) */
 static uint32_t dly_samples(uint32_t d) { return dly_units(d) / (uint32_t)song.g[G_BPM]; }
 #define TSEL (&trk[song.sel])    /* the selected track */
+#if CLIPPER_SYNTH
+/* Only the active pattern is in the project. B starts as a copy of A. */
+static track_t spare;
+static struct {
+    volatile uint8_t active, ready, pending, automatic, changed;
+    uint8_t edit;
+    uint32_t beat, pos;
+} ab;
+#endif
 #define TDRUM (&trk[TRK_DRUM])
 static int is_drum(const track_t *t) { return t == TDRUM; }
 /* silent: MUTE, or another track is soloed */

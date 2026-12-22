@@ -97,6 +97,12 @@ int main(int argc, char **argv)
         fm1_in.buttons = ly_bit[LY_FX];
         for (k = 0; k < 27u; k++) {
             int32_t w = punch_key(k);
+#if CLIPPER_SYNTH
+            w = -1;
+            for (i = 0; i < 9u; ++i)
+                if (punch_keys[i] == k) w = punch_fx[i];
+            if (w < 0) continue;
+#endif
             fm1_in.notes = 1u << k;
             events_block(CTL);
             assert(w < 0 ? 1 : punch.req == w);
@@ -111,6 +117,41 @@ int main(int argc, char **argv)
         transport_req = 2;
         events_block(CTL);
     }
+#if CLIPPER_SYNTH
+    /* Difference from dry alone also passes for a muted effect. Verify
+     * energy on quiet material and a retrigger after a delayed attack. */
+    for (int rate = -1; rate <= 2; ++rate) {
+        int32_t l[CTL], r[CTL];
+        punch_ctl[1] = rate;
+        punch.req = PX_CRUSH;
+        int loud = 0, changed = 0;
+        for (int b = 0; b < 10; ++b) {
+            for (i = 0; i < CTL; ++i) l[i] = r[i] = 400 + i * 19;
+            punch_process(l, r, CTL);
+            if (b >= 3)
+                for (i = 0; i < CTL; ++i) {
+                    loud += l[i] > 200;
+                    changed += abs(l[i] - (400 + (int)i * 19)) > 50;
+                }
+        }
+        assert(loud == 7 * CTL && changed > CTL);
+        punch.req = PX_STUT;
+        int repeats = 0, gaps = 0;
+        for (int b = 0; b < 700; ++b) {
+            for (i = 0; i < CTL; ++i) l[i] = r[i] = b >= 200 && b < 204 ? 1600 : 0;
+            punch_process(l, r, CTL);
+            if (b > 204) {
+                repeats += l[0] > 300;
+                gaps += abs(l[0]) < 32;
+            }
+        }
+        assert(repeats >= 2 && gaps > 10);
+        punch.req = -1;
+        for (int b = 0; b < 4; ++b) punch_process(l, r, CTL);
+        assert(punch.cur == -1);
+    }
+    punch_ctl[1] = 0;
+#endif
     if (f) {   /* demo: one beat dry, then each effect for one beat with a beat dry between */
         uint32_t beat = FS / 2u / CTL, b, total = beat * (1u + 2u * PUNCH_NFX);
         static int32_t blk[CTL * 2u];

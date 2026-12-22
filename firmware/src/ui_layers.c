@@ -498,6 +498,12 @@ UI_SMALL static void layer_knobs(uint32_t layer)
         ui.hot_t = 40;
         switch (layer) {
         case LY_FX:
+            if (CLIPPER_SYNTH) {
+                int delta = k == 1 ? s : accel(EN_K1 + k, s, 100);
+                punch_ctl[k] = clamp(punch_ctl[k] + delta, k == 0 ? -63 : k == 1 ? -1 : 0,
+                                     k == 0 ? 63 : k == 1 ? 2 : 100);
+                break;
+            }
             if (k == 0u)
                 song.g[G_FILT] = (int16_t)clamp(song.g[G_FILT] + accel(EN_K1, s, 127), -64, 63);
             else if (k == 1u)
@@ -669,6 +675,33 @@ UI_SMALL static const char *lock_label(const track_t *t, uint32_t id)   /* the l
     return b;
 }
 
+#if CLIPPER_SYNTH
+/* A miniature timing diagram for each pad. The right edge shows its key. */
+UI_SMALL static void punch_pad(int pad, int x, int on)
+{
+    static const char *const labels[] = {"1/8","1/16","STUTTER","REVERSE","STOP","HALF","CRUSH","GATE","WOBBLE"};
+    static const uint8_t glyphs[9][12] = {
+        {10,7,5,3,1,0,10,7,5,3,1,0}, {10,6,2,0,10,6,2,0,10,6,2,0},
+        {10,6,3,1,0,10,5,0,10,0,10,0}, {1,1,2,2,3,4,5,6,7,8,9,10},
+        {10,10,10,9,9,8,7,5,3,2,1,1}, {1,3,5,8,10,8,5,3,1,1,1,1},
+        {3,3,8,8,5,5,10,10,2,2,6,6}, {9,9,9,0,0,0,9,9,9,0,0,0},
+        {2,5,8,10,8,5,2,5,8,10,8,5}
+    };
+    uint16_t bg = on ? C_ACCENT : TE_G1;
+    cv_rect(x + 2, 5, 76, 38, bg);
+    cv_rect(x + 3, 3, 74, 42, bg);
+    cv_rect(x + 5, 2, 70, 44, bg);
+    for (int j = 0; j < 12; ++j) {
+        int h = glyphs[pad][j];
+        if (h) cv_rect(x + 10 + j*3, 15 - (h+1)/2, 2, h, on ? C_BLACK : C_ACCENT);
+    }
+    char note[8];
+    note_name(note, 53 + punch_keys[pad]);
+    cv_text(x + 48, 7, &FONT_S, note, on ? C_BLACK : TE_G4);
+    cv_text(x + 10, 25, &FONT_S, labels[pad], on ? C_BLACK : C_WHITE);
+}
+#endif
+
 static uint8_t layer_shown;                              /* the screen holds a layer (or a hold) */
 static const char *layer_sub_shown = "";                 /* the sub line last drawn (the host tests read it) */
 UI_SMALL static void layer_screen_draw(void)
@@ -699,7 +732,37 @@ UI_SMALL static void layer_screen_draw(void)
     if (CLIPPER_SYNTH)                                  /* Clipper: the sound, not a track */
         trk_short_name(0, sub);
     switch (layer) {
-    case LY_FX:                                         /* the 16 punch-in effects */
+    case LY_FX:
+#if CLIPPER_SYNTH
+    {
+        static const char *const rates[] = {"x0.5","x1","x2","x4"};
+        int active = punch.req;
+        col = C_ACCENT;
+        str_cpy(sub, active >= 0 ? PUNCH_NAME[active] : "READY", sizeof sub);
+        uint32_t sig = (uint32_t)(active + 2) * 991u + col;
+        if (ui.force || tiles != sig) {
+            tiles = sig;
+            for (int row = 0; row < 3; ++row) {
+                cv_begin(240, 48, C_BLACK);
+                for (int j = 0; j < 3; ++j) {
+                    int pad = row * 3 + j;
+                    punch_pad(pad, j * 80, active == punch_fx[pad]);
+                }
+                cv_blit(0, 40 + row * 48);
+            }
+        }
+        lab[0] = "filter", lab[1] = "rate", lab[2] = "depth", lab[3] = "mix";
+        fmt_int(v[0], punch_ctl[0]);
+        str_cpy(v[1], rates[punch_ctl[1] + 1], 10);
+        fmt_int(v[2], punch_ctl[2]);
+        fmt_int(v[3], punch_ctl[3]);
+        ratio[0] = (punch_ctl[0] + 63) * 1000 / 126;
+        ratio[1] = (punch_ctl[1] + 1) * 1000 / 3;
+        ratio[2] = punch_ctl[2] * 10;
+        ratio[3] = punch_ctl[3] * 10;
+        break;
+    }
+#else
         col = TE_DRUM;
         str_cpy(sub, "hold + key", sizeof sub);
         for (i = 0; i < 16u; i++) {
@@ -726,6 +789,7 @@ UI_SMALL static void layer_screen_draw(void)
         ratio[2] = song.g[G_DUCK] * 1000 / 127;
         ratio[3] = (t->p[P_TFLT] + 64) * 1000 / 127;
         break;
+#endif
     case LY_ERASE:
     case LY_ROLL: {                                     /* the keys' sounds: lit = held */
         uint32_t held = fm1_in.notes;
@@ -995,7 +1059,7 @@ UI_SMALL static void layer_screen_draw(void)
     }
     layer_sub_shown = sub;
     layer_title(LAYER_NAME[layer % LY_COUNT], sub, col, &head);
-    tiles_draw(tl, &tiles);
+    if (!CLIPPER_SYNTH || layer != LY_FX) tiles_draw(tl, &tiles);
     {   /* (a message shows in the title: the dials stay) */
         uint8_t m = ui.msg_t;
         ui.msg_t = 0;

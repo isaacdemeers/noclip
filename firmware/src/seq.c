@@ -173,8 +173,8 @@ static uint32_t layer_buttons(void)
 }
 /* the layer the keys are in: the held function button (FX, EDIT, ARP, SEQ, SEL, GLO in that order),
  * else the locked one */
-/* NOCLIP reserves hold layers for the sequencer and arpeggiator. */
-static int ly_on(uint32_t l) { return !CLIPPER_SYNTH || l == LY_STEP || l == LY_ROLL; }
+/* NOCLIP reserves hold layers for punch and arpeggiator. */
+static int ly_on(uint32_t l) { return !CLIPPER_SYNTH || l == LY_FX || l == LY_ROLL; }
 static uint32_t layer_now(void)
 {
     uint32_t b = layer_buttons(), l;
@@ -458,9 +458,40 @@ static uint32_t grid_at(uint32_t div, uint32_t sw, uint32_t *into, uint32_t *len
  * change from one beat to the next, as on most machines) and on steps of whole beats */
 static uint32_t swings(uint32_t div) { return div < 4u; }
 static uint32_t trk_div(const track_t *t) { return (uint32_t)t->p[P_SDIV] % NDIV_STEP; }
+#if CLIPPER_SYNTH
+static const uint8_t pattern_ids[] = {P_SLEN, P_SDIV, P_SSWING, P_SGATE};
+/* Pattern data is contiguous from step to the runtime lock state. */
+static void pattern_transfer(int swap)
+{
+    uint8_t *a = (uint8_t *)trk, *b = (uint8_t *)&spare;
+    for (unsigned i = __builtin_offsetof(track_t, step); i < __builtin_offsetof(track_t, lk_n); ++i) {
+        uint8_t v = a[i];
+        if (swap) a[i] = b[i];
+        b[i] = v;
+    }
+    for (unsigned i = 0; i < sizeof pattern_ids; ++i) {
+        unsigned id = pattern_ids[i];
+        int16_t v = trk->p[id];
+        if (swap) trk->p[id] = spare.p[id];
+        spare.p[id] = v;
+    }
+}
+#endif
 static uint32_t trk_grid(const track_t *t, uint32_t *into, uint32_t *len)
 {
     uint32_t div = trk_div(t);
+#if CLIPPER_SYNTH
+    if (t == trk && (ab.beat || ab.pos)) {
+        uint32_t beat = clk_beat - ab.beat - (clk_pos < ab.pos);
+        uint32_t pos = clk_pos + (clk_pos < ab.pos ? BEAT_U : 0u) - ab.pos;
+        uint32_t u = div_units(div);
+        uint32_t sw = swings(div) ? swing_units(t->p[P_SSWING] + song.g[G_SWING], u) : 0u;
+        if (div < NDIV_SHORT)
+            return grid_swing(beat * DIV_DEN[div] + pos / u, pos % u, u, sw, into, len);
+        uint32_t m = DIV_BEATS[(div - NDIV_SHORT) % 3u];
+        return grid_swing(beat / m, (beat % m) * BEAT_U + pos, u, 0, into, len);
+    }
+#endif
     return grid_at(div, swings(div) ? swing_units(t->p[P_SSWING] + song.g[G_SWING], div_units(div)) : 0u, into, len);
 }
 static uint32_t trk_len(const track_t *t) { return t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u; }
@@ -1549,18 +1580,24 @@ static int erasing(const track_t *t) { return trk_index(t) == er_trk && (er_lane
  * input_on now (key_down, chord_revoice), 0: none */
 static uint8_t held_key[NTRK][16];
 static int8_t held_dt[NTRK][16];
+/* Several chord keys can own the same pitch. Keep one arp entry per pitch. */
+static uint8_t held_refs[NTRK][16];
 static uint8_t in_key;
 static void arp_add(track_t *t, uint32_t note)
 {
-    uint32_t i;
+    uint32_t i, ti = trk_index(t);
     if (t->p[P_AHOLD] && t->arp_phys == 0u)
         t->nheld = 0;                               /* new chord replaces the latched one */
     t->arp_phys++;                                  /* every key-down: arp_remove counts every key-up */
     for (i = 0; i < t->nheld; i++)
-        if (t->held[i] == note)
-            return;                                 /* repeated note-on: not a new note */
+        if (t->held[i] == note) {
+            if (held_refs[ti][i] < 255u)
+                held_refs[ti][i]++;
+            return;
+        }
     if (t->nheld < 16u) {
-        uint32_t k = in_key - 1u, ti = trk_index(t);
+        uint32_t k = in_key - 1u;
+        held_refs[ti][t->nheld] = 1;
         held_key[ti][t->nheld] = in_key && kb_scaled(t) ? (uint8_t)(in_key | (uint32_t)(kb_oct[k % 27u] + 3) << 5) : 0u;   /* (the
                                                        * key's octave: a CHORD+ note added after OCT moved, too) */
         held_dt[ti][t->nheld] = (int8_t)(held_key[ti][t->nheld] ? (int32_t)note - kb_root[k % 27u] : 0);
@@ -1574,17 +1611,19 @@ static void arp_add(track_t *t, uint32_t note)
 
 static void arp_remove(track_t *t, uint32_t note)
 {
-    uint32_t i, k = 0;
+    uint32_t ti = trk_index(t), k = 0;
     if (t->arp_phys)
         t->arp_phys--;
-    if (t->p[P_AHOLD])
-        return;
-    for (i = 0; i < t->nheld; i++)
-        if (t->held[i] != note) {
-            held_key[trk_index(t)][k] = held_key[trk_index(t)][i];
-            held_dt[trk_index(t)][k] = held_dt[trk_index(t)][i];
-            t->held[k++] = t->held[i];
-        }
+    for (uint32_t i = 0; i < t->nheld; i++) {
+        if (t->held[i] == note && held_refs[ti][i])
+            held_refs[ti][i]--;
+        if (!held_refs[ti][i] && !t->p[P_AHOLD])
+            continue;
+        held_refs[ti][k] = held_refs[ti][i];
+        held_key[ti][k] = held_key[ti][i];
+        held_dt[ti][k] = held_dt[ti][i];
+        t->held[k++] = t->held[i];
+    }
     t->nheld = (uint8_t)k;
 }
 
@@ -2279,6 +2318,18 @@ static void key_down(uint32_t k)
     kb_kind[k] = KS_NONE;
     kb_trk[k] = (uint8_t)sel;
     kb_n[k] = 0;
+#if CLIPPER_SYNTH
+    if (layer == LY_FX) {
+        for (i = 0; i < 9u; ++i) {
+            if (k != punch_keys[i]) continue;
+            kb_kind[k] = KS_FX;
+            punch.keybit = 1u << k;
+            punch.req = punch_fx[i];
+            return;
+        }
+        layer = LY_PLAY;
+    }
+#endif
     switch (layer) {
     case LY_FX: {                                     /* FX held: the white keys pick a punch-in effect */
         int32_t fx = punch_key(k);
@@ -2480,6 +2531,10 @@ static void keyboard_block(void)
 {
     uint32_t cur = fm1_in.notes, ch = cur ^ kb_prev, k, r;
     audition_block();
+    if (CLIPPER_SYNTH && punch.keybit && !(layer_buttons() & ly_bit[LY_FX])) {
+        punch.req = -1;
+        punch.keybit = 0;
+    }
     if (!(layer_buttons() & ly_bit[LY_ROLL]))         /* ARP up (and not locked): the rolls end (the keys stay silent) */
         for (r = 0; r < NROLL; r++)
             if (roll[r].on)
@@ -2626,6 +2681,9 @@ static void live_block(void)                       /* once a block while playing
  * remainder, so the new section starts exactly on its bar) */
 static void seq_reset_tracks(uint32_t pos)
 {
+#if CLIPPER_SYNTH
+    ab.beat = ab.pos = 0;
+#endif
     uint32_t i;
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
@@ -2683,6 +2741,35 @@ static void seq_release(track_t *t)
     t->slide_glide = 0;                             /* live MONO / LEG keys must not glide after it */
 }
 
+#if CLIPPER_SYNTH
+static void ab_block(void)
+{
+    track_t *t = trk;
+    if (song.rec || rec_wait || ft_on) {
+        ab.pending = 0;
+        return;
+    }
+    if (!ab.pending && !(ab.automatic && song.playing)) return;
+    uint32_t into, len;
+    uint32_t now = trk_grid(t, &into, &len);
+    if (song.playing && (!now || now % trk_len(t) || t->seq_abs == SEQ_NONE || now <= t->seq_abs))
+        return;
+    if (!song.playing) into = clk_pos;
+    /* Carry block overshoot into the new grid without moving the global clock. */
+    ab.beat = clk_beat - into / BEAT_U - (clk_pos < into % BEAT_U);
+    ab.pos = (clk_pos + BEAT_U - into % BEAT_U) % BEAT_U;
+    seq_release(t);
+    locks_restore(t);
+    pattern_transfer(1);
+    t->seq_abs = t->rskip_abs = SEQ_NONE;
+    t->seq_idx = t->rskip_n = t->rh_n = 0;
+    undo.valid = 0;
+    ab.active ^= 1;
+    ab.pending = 0;
+    ab.changed = 1;
+}
+#endif
+
 static void seq_stop(void)
 {
     uint32_t i;
@@ -2691,6 +2778,10 @@ static void seq_stop(void)
         srec_stop();                                /* SONG REC: the order played so far is the song */
     live_req = -1;
     chain_n = 0;
+#endif
+#if CLIPPER_SYNTH
+    ab.pending = 0;
+    ab.beat = ab.pos = 0;
 #endif
     fill_held = 0;                                  /* STOP ends a fill, held or armed */
     fill_arm = 0;
@@ -2931,6 +3022,10 @@ static void seq_tick(track_t *t, uint32_t adv)
         int32_t mu;
         nabs = t->seq_abs + 1u;
         mu = micro_units(t, nabs, slen);
+#if CLIPPER_SYNTH
+        if (t == trk && (ab.pending || ab.automatic) && mu < 0 && !(nabs % len))
+            mu = 0; /* don't anticipate the first note of the outgoing loop */
+#endif
         if (abs == nabs)
             fire = mu <= (int32_t)into;              /* its own step: past its nudge (early: due already) */
         else if (abs + 1u == nabs)
@@ -2976,6 +3071,12 @@ static void seq_tick(track_t *t, uint32_t adv)
                         if (s->note[i] == t->rskip[k])
                             skip |= 1u << i;
             t->rskip_n = 0;
+#if CLIPPER_SYNTH
+            /* The player's held note already owns this attack at the handoff. */
+            if (t == trk && ab.ready && !nabs)
+                for (i = 0; i < s->n; ++i)
+                    if (live_has(t, s->note[i])) skip |= 1u << i;
+#endif
             seq_step(t, s, slen, skip);
         }
     }
@@ -3488,6 +3589,9 @@ static void events_block(uint32_t n)
         fill_bar_on = fill_arm;
         fill_arm = 0;
     }
+#if CLIPPER_SYNTH
+    ab_block();
+#endif
     fill_now = (uint8_t)(fill_held || fill_bar_on);
     pr = panic_req;
     panic_req = 0;

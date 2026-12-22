@@ -135,8 +135,30 @@ int main(int argc, char **argv)
     panel = PANEL_DEFAULT;                        /* (the FM-1's: SELECT 0, ALGORITHM 1, PRESETS 6, KNOB 1..4 2..5) */
     bank_resolve();
     layers_init();
-    settings.palette = 4;
-    palette_set(4);
+    settings.palette = 0;
+    palette_set(0);
+    check(battery_percent(0, 0) == -1 && battery_percent(490, 0) == 0 &&
+          battery_percent(531, 0) == 25 && battery_percent(561, 0) == 50 &&
+          battery_percent(591, 0) == 75, "battery estimate and missing sample");
+    check(battery_percent(621, 0) == 99 && battery_percent(620, 29000) == 99 &&
+          battery_percent(625, 30000) == 99 && battery_percent(625, 59999) == 99 &&
+          battery_percent(625, 60000) == 100 && battery_percent(619, 61000) == 100 &&
+          battery_percent(617, 62000) < 100, "battery full delay and hysteresis");
+    int continuous = 1;
+    uint16_t previous[19] = {0};
+    for (int pct = 0; pct <= 100; ++pct) {
+        cv_begin(240, H_HEAD, C_BLACK);
+        draw_level_bar(217, 19, pct * 19 * 256 / 100, C_WHITE);
+        uint16_t *bar = cv_px + 9 * 240 + 217;
+        if (pct && !memcmp(previous, bar, sizeof previous)) continuous = 0;
+        memcpy(previous, bar, sizeof previous);
+        for (int j = 0; j < 19; ++j) {
+            uint16_t pixel = bar[j];
+            if ((j + 1) * 100 <= pct * 19 && pixel != swap16(C_WHITE)) continuous = 0;
+            if (j * 100 >= pct * 19 && pixel != swap16(TE_G3)) continuous = 0;
+        }
+    }
+    check(continuous, "continuous battery fill from 0 to 100 percent");
     host_tracks_init();
     for (i = 0; i < NPART; i++) { set_engine_of(&trk[i], TRK_DEF[i][0]); apply_preset_to(&trk[i], TRK_DEF[i][1]); trk[i].engine = trk[i].eng_req; }
     TDRUM->p[P_E0] = DRUM_DEFAULT_KIT;
@@ -152,6 +174,32 @@ int main(int argc, char **argv)
     go_home(); ui.force = 1; frame();
     {
         ppm("noclip-home");
+        static uint16_t baseline[(Y_GRAPH + 54) * 240];
+        memcpy(baseline, screen, sizeof baseline);
+        for (i = 0; i < NPALETTES; ++i) {
+            palette_set(i);
+            ui.force = 1;
+            ui_draw();
+            check(!memcmp(baseline, screen, sizeof baseline), "accent leaves HOME type and knobs unchanged");
+            check(screen[(Y_GRAPH + 90)*240 + 120] == swap16(ACCENTS[i]) &&
+                  screen[(Y_FOOT + 2)*240 + 6] == swap16(ACCENTS[i]), "scope and steps use selected accent");
+        }
+        palette_set(0);
+        uint32_t saved_ms = fm1_ms;
+        fm1_ms = 600;
+        usb.config = 1;
+        song.batt_raw = 561;
+        ui.force = 1;
+        draw_head();
+        int dot = 1;
+        for (int y = 6; y <= 12; ++y)
+            for (int x = 208; x <= 214; ++x)
+                dot &= (screen[y*240+x] != 0) == (abs(x-211) + abs(y-9) <= 1);
+        check(dot, "charge dot spans exactly three pixels like the bar");
+        usb.config = 0;
+        song.batt_raw = 0;
+        fm1_ms = saved_ms;
+        ui.force = 1;
         check_master("HOME");
         press(B_HOME); frames(48); release(B_HOME); frame();
         check(ui.menu == 1 && str_eq(page_number,"1/7"), "hold HOME opens SCREEN");
@@ -161,12 +209,12 @@ int main(int argc, char **argv)
         tap(B_OCTUP); tap(B_OCTDN);
         check(ui.menu == 1 && !ui.menu_sel && song.octave == octave && settings.zoom == original_zoom,
               "octave keys do not navigate or edit settings");
-        encs[enc_of(EN_K1)] = 1; frame();
-        check(settings.palette == NPALETTES - 1, "COLOR stops at MONO");
+        for (i = 0; i < NPALETTES; i++) { encs[enc_of(EN_K1)] = 1; frame(); }
+        check(settings.palette == 6 && C_ACCENT == C_WHITE, "ACCENT stops at WHITE");
         for (i = 0; i < NPALETTES; i++) { encs[enc_of(EN_K1)] = -1; frame(); }
         check(!settings.palette, "COLOR stops at GREEN");
         fm1_in.shift = 1; encs[enc_of(EN_K1)] = -1; frame(); fm1_in.shift = 0;
-        check(settings.palette == 4, "COLOR resets to MONO");
+        check(settings.palette == 0, "ACCENT resets to GREEN");
         encs[enc_of(EN_K2)] = 1; frame();
         check(settings.zoom && ui.hot_col == 1 && ui.hot_t, "settings follow the column knobs");
         encs[enc_of(EN_K2)] = original_zoom ? 1 : -1; frame(); frames(62);
@@ -488,14 +536,14 @@ int main(int argc, char **argv)
         for (i = 0; i < 100; i++) {
             if (i % 10 == 0) encs[enc_of(EN_SELECT)] = 1;
             frame();
-            stable &= screen[3*240+226] == swap16(C_APRICOT);
+            stable &= screen[3*240+226] == swap16(C_ACCENT);
         }
         check(stable, "Shift remains in header through tempo and battery refreshes");
         fm1_in.shift = 0;
         usb.config = 0;
         int bpm = song.g[G_BPM];
         encs[enc_of(EN_SELECT)] = -1; frame();
-        check(screen[3*240+226] != swap16(C_APRICOT), "Shift clears on release");
+        check(screen[3*240+226] != swap16(C_ACCENT), "Shift clears on release");
         check(!led_on(FM1_SHIFT_ID), "Shift LED clears on release outside mixer");
         check(song.g[G_BPM] == bpm, "SELECT idle again after Shift release");
         open_family(FAM_ENV); frame();

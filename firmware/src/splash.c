@@ -6,7 +6,7 @@ enum { NC_W = 208, NC_H = 60, NC_ROWS = 80, NC_END = 2400 };
 _Static_assert(NC_W * (NC_ROWS + NC_H) <= CV_MAX, "intro must fit in the LCD canvas");
 
 /* Smoothstep, Q8. Use elapsed milliseconds so a slow LCD never delays the keys. */
-static int intro_ease(int ms, int length)
+UI_SMALL static int intro_ease(int ms, int length)
 {
     int x = clamp(ms, 0, length) * 256 / length;
     return (x * x * (768 - 2*x) + 32768) >> 16;
@@ -14,7 +14,7 @@ static int intro_ease(int ms, int length)
 
 /* Transpose as we go. Two sliding windows give a separable blur, with
  * fractional outer taps to avoid visible jumps between integer radii. */
-static void intro_blur(const uint8_t *src, uint8_t *dst, int w, int h, int radius)
+UI_SMALL static void intro_blur(const uint8_t *src, uint8_t *dst, int w, int h, int radius)
 {
     int r = radius >> 8, frac = radius & 255;
     int gain = (1 << 22) / (256 + 2 * radius);
@@ -30,7 +30,7 @@ static void intro_blur(const uint8_t *src, uint8_t *dst, int w, int h, int radiu
     }
 }
 
-static void intro_draw(int ms)
+UI_SMALL static void intro_draw(int ms)
 {
     int focus = intro_ease(ms, 1400);
     int alpha = (26 + (230 * focus >> 8)) * (256 - intro_ease(ms-1900, 360)) >> 8;
@@ -72,23 +72,38 @@ static void intro_draw(int ms)
         }
     }
     if (ms > 1400) {
-        int edge = 104 * intro_ease(ms-1400, 340) >> 8;
+        /* Reuse the blur scratch for the original waveform. Each column
+         * rises from the centre line, then settles at its exact logo height. */
         p = 0;
         for (unsigned i = 0; i < sizeof NC_WAVE; i++) {
-            int v = NC_WAVE[i], ink = (v & 15) - 1;
-            for (int j = 0; j <= (v >> 4); j++, p++) {
-                if (ink < 0) continue;
-                int x = p % 184, dist = x < 92 ? 91-x : x-92;
-                int amount = alpha * clamp(edge-dist,0,12) * (1 + ink%3) / 36;
-                uint32_t c = TE_COL[ink/3];
-                cv_px[(54+p/184)*NC_W+12+x] = swap16(scale565(c, amount >> 3));
+            int v = NC_WAVE[i];
+            for (int j = 0; j <= (v >> 4); j++) a[p++] = v & 15;
+        }
+        for (int x = 0; x < 184; x++) {
+            int age = ms - 1400 - x * 180 / 183;
+            if (age <= 0) break;
+            int rise = intro_ease(age, 180);
+            int height = 32 + ((240 * rise) >> 8) - (intro_ease(age - 180, 110) >> 4);
+            int gain = (alpha * intro_ease(age, 100)) >> 8;
+            int step = 65536 / height;
+            for (int y = 0; y < 26; y++) {
+                int sy = 12 * 256 + 128 + (2*y - 25) * step / 2;
+                if (sy < -255 || sy >= 26*256) continue;
+                int row = sy >> 8, f = sy & 255;
+                int lo = row < 0 ? 0 : a[row*184+x];
+                int hi = row >= 25 ? 0 : a[(row+1)*184+x];
+                if (!(lo | hi)) continue;
+                int ink = lo ? lo : hi;
+                int intensity = (lo ? (lo-1)%3+1 : 0) * (256-f) + (hi ? (hi-1)%3+1 : 0) * f;
+                int level = (gain * intensity + 3072) / 6144;
+                cv_px[(54+y)*NC_W+12+x] = swap16(scale565(TE_COL[(ink-1)/3], level));
             }
         }
     }
     cv_blit(16,90);
 }
 
-static void intro_keys(int ms)
+UI_SMALL static void intro_keys(int ms)
 {
     static const uint8_t order[8] = {0,4,2,6,1,5,3,7};
     unsigned bank = intro_bank == 1;

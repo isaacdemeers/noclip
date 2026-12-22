@@ -6,7 +6,7 @@
 #define UI_SMALL                                   /* (gfx.c: minsize on the device; a test alone: nothing) */
 #endif
 #ifndef FELUCCA_VERSION
-#define FELUCCA_VERSION "NOCLIP 1.0.1"  /* the synthesizer firmware for the FM-1 (from SLOOP 2.5, based on Felucca) */
+#define FELUCCA_VERSION "NOCLIP 1.1.0"  /* the synthesizer firmware for the FM-1 (from SLOOP 2.5, based on Felucca) */
 #endif
 static void project_save(uint32_t slot);
 static void arrangement_save(void);
@@ -125,6 +125,10 @@ UI_SMALL static void page_entered(void)
 {
     const page_t *pg = cur_page();
     song.seq_mode = !ui.home && pg->fam == FAM_SEQ;
+#if CLIPPER_SYNTH
+    if (!song.seq_mode || pg->scope != SC_STEP) ab.edit = 0;
+    ui.sheet = 0;
+#endif
     ui.entry_open = 0;
     ui.hot_t = 0;                                /* the white value / focus box was the old page's */
     ui.force = 1;
@@ -494,6 +498,9 @@ UI_SMALL static void go_home(void)
     ui.page = (uint8_t)page_first(FAM_TRK);
 #else
     ui.home = 1;
+#if CLIPPER_SYNTH
+    ab.edit = 0;
+#endif
 #endif
     ui.entry_open = 0;
     ui.hot_t = 0;

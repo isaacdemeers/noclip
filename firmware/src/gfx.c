@@ -40,36 +40,27 @@ static int32_t cv_oy;            /* y offset for graph drawing */
 #define APRICOT(n)  ACCENT(255, 196, 16, n)
 #define CORAL(n)    ACCENT(255, 56, 48, n)
 #define CYAN(n)     ACCENT(0, 212, 255, n)
-#define C_APRICOT APRICOT(3)
 #define TE_SHADES(n) { SEAGRASS(n), APRICOT(n), CORAL(n), CYAN(n) }
 static const uint16_t TE_COL[4] = TE_SHADES(3);
 #define C_WHITE 0xFFFFu              /* accent only: what is being touched / where we are */
-/* The screen is five steps of one colour, darkest to brightest, plus white.
- * Palettes are picked in the HOME-hold menu (COLOR). */
-typedef struct {
-    const char *name;
-    uint16_t c[5];
-} palette_t;
-static const palette_t PALETTES[] = {
-    {"GREEN", {RGB(0, 40, 12), RGB(0, 84, 30), RGB(16, 140, 54), RGB(56, 200, 92), RGB(120, 255, 146)}},
-    {"AMBER", {RGB(60, 26, 0), RGB(110, 50, 0), RGB(170, 82, 0), RGB(225, 120, 8), RGB(255, 166, 40)}},
-    {"CYAN", {RGB(0, 30, 50), RGB(0, 62, 96), RGB(16, 112, 160), RGB(56, 172, 222), RGB(140, 222, 255)}},
-    {"RED", {RGB(52, 8, 8), RGB(100, 18, 14), RGB(170, 36, 26), RGB(226, 64, 48), RGB(255, 112, 92)}},
-    {"MONO", {RGB(40, 40, 40), RGB(80, 80, 80), RGB(130, 130, 130), RGB(186, 186, 186), RGB(226, 226, 226)}},
+/* Keep type and chrome neutral. Only standalone graphics follow ACCENT. */
+#define C_LINE RGB(40,40,40)
+#define C_DIM RGB(80,80,80)
+#define C_GRAY RGB(130,130,130)
+#define C_AMB RGB(186,186,186)
+#define C_HI RGB(226,226,226)
+static const char *const MENU_COLORS[] = {"GREEN", "GOLD", "CORAL", "CYAN", "LILAC", "PINK", "WHITE"};
+static const uint16_t ACCENTS[] = {
+    SEAGRASS(3), APRICOT(3), CORAL(3), CYAN(3), RGB(172, 124, 255), RGB(255, 88, 176), C_WHITE
 };
-#define NPALETTES (sizeof(PALETTES) / sizeof(PALETTES[0]))
-static uint16_t pal[5];
-#define C_LINE pal[0]                /* 1 rules, separators */
-#define C_DIM pal[1]                 /* 2 inactive, empty steps, units */
-#define C_GRAY pal[2]                /* 3 labels */
-#define C_AMB pal[3]                 /* 4 secondary text */
-#define C_HI pal[4]                  /* 5 values, curves */
-
+_Static_assert(sizeof MENU_COLORS / sizeof MENU_COLORS[0] == sizeof ACCENTS / sizeof ACCENTS[0], "accent labels");
+#define NPALETTES (sizeof ACCENTS / sizeof ACCENTS[0])
+static uint8_t accent_index;
+#define C_ACCENT ACCENTS[accent_index]
+#define C_ACCENT_DIM scale565(C_ACCENT, 11)
 static void palette_set(uint32_t i)
 {
-    uint32_t k;
-    for (k = 0; k < 5u; k++)
-        pal[k] = PALETTES[i % NPALETTES].c[k];
+    accent_index = i < NPALETTES ? i : 0;
 }
 
 static inline uint16_t swap16(uint32_t c) { return (uint16_t)(((c >> 8) & 0xFFu) | ((c & 0xFFu) << 8)); }
@@ -107,7 +98,7 @@ static void cv_blit(uint32_t x, uint32_t y)
         for (row = 0; row < 12; row++)
             for (col = 0; col < 19; col++)
                 cv_px[(row + 3) * 240 + 217 + col] =
-                    (arrow[row] << 4) & (1u << col) ? swap16(C_APRICOT) : swap16(C_BLACK);
+                    (arrow[row] << 4) & (1u << col) ? swap16(C_ACCENT) : swap16(C_BLACK);
     }
     if (home_fade)
         for (unsigned i = 0; i < cv_w*cv_h; i++)
@@ -149,15 +140,33 @@ static void cv_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c)
 
 /* Zero hides the bar. 1..128 represent the filtered physical position, including mute. */
 static uint32_t master_bar;
-UI_SMALL static void draw_master_bar(void)
+static uint16_t mix565(uint16_t a, uint16_t b, int32_t k)              /* a -> b, k 0..256 */
 {
-    int width = (int)((master_bar - 1) * 80 + 63) / 127;
+    int32_t r = (a >> 11) + ((((b >> 11) - (a >> 11)) * k) >> 8);
+    int32_t g = ((a >> 5) & 63) + (((((b >> 5) & 63) - ((a >> 5) & 63)) * k) >> 8);
+    int32_t bl = (a & 31) + ((((b & 31) - (a & 31)) * k) >> 8);
+    return (uint16_t)(r << 11 | g << 5 | bl);
+}
+
+/* Fractional pixel coverage keeps a short bar responsive to small changes. */
+UI_SMALL static void draw_level_bar(int x, int length, int width_q8, uint16_t color)
+{
+    int width = width_q8 >> 8, fraction = width_q8 & 255;
+    uint16_t track = RGB(118, 118, 126);
+    uint16_t edge = mix565(track, color, fraction);
     for (int row = 0; row < 3; row++) {
         int inset = row != 1;
-        cv_rect(80 + inset, 8 + row, 80 - 2 * inset, 1, RGB(118, 118, 126));
+        cv_rect(x + inset, 8 + row, length - 2 * inset, 1, track);
         if (width > 2 * inset)
-            cv_rect(80 + inset, 8 + row, width - 2 * inset, 1, C_HI);
+            cv_rect(x + inset, 8 + row, width - 2 * inset, 1, color);
+        if (fraction && width >= 2 * inset)
+            cv_pset(x + width - inset, 8 + row, edge);
     }
+}
+
+UI_SMALL static void draw_master_bar(void)
+{
+    draw_level_bar(80, 80, (((master_bar - 1) * 80 + 63) / 127) * 256, C_HI);
 }
 
 static void cv_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)

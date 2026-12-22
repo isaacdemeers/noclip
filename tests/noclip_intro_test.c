@@ -33,8 +33,8 @@ int main(int argc, char **argv)
     }
     bank_resolve();
     panel = PANEL_DEFAULT;
-    settings.palette = 4;
-    palette_set(4);
+    settings.palette = 0;
+    palette_set(0);
     layers_init();
     host_tracks_init();
     for (unsigned i = 0; i < NPART; i++) {
@@ -55,6 +55,15 @@ int main(int argc, char **argv)
             home_fade = ms == NC_END ? 0 : 1 + (30 * intro_ease(ms-2260,140) >> 8);
             ui.force = 1;
             ui_draw();
+        }
+        if (ms == 1540 || ms == 1900) {
+            unsigned left = 0, right = 0;
+            for (int y = 144; y < 170; ++y)
+                for (int x = 0; x < 60; ++x) {
+                    left += screen[y*240+x] != 0;
+                    right += screen[y*240+239-x] != 0;
+                }
+            assert(left && (ms == 1540 ? !right : right > 0));
         }
         if (ms == 1400 || ms == 1800) {
             unsigned word = 0, wave = 0;

@@ -151,6 +151,33 @@ static void t_arp(void)
     t->p[P_TRANS] = 0, t->p[P_ROOT] = 2;
     x = arp_first(t);
     ok(x == kb_pitch(t, k, 0) && x != n, "ARP (#191): and ROOT (the key walks the new scale)");
+    t->nheld = 0;
+    t->p[P_AHOLD] = 0;
+    t->p[P_ROOT] = 0;
+    t->p[P_CHORD] = 1;
+    song.sel = 0;
+    for (int direction = 0; direction < 2; ++direction) {
+        uint32_t first = direction ? 11 : 7, next = direction ? 7 : 11;
+        uint32_t list[65], count;
+        fm1_in.notes = 1u << first; keyboard_block();
+        fm1_in.notes |= 1u << next; keyboard_block();
+        fm1_in.notes = 1u << next; keyboard_block();
+        uint32_t len = arp_list(t, list, &count);
+        ok(len == 3 && count == 3 && list[0] == kb_nt[next][0] &&
+           list[1] == kb_nt[next][1] && list[2] == kb_nt[next][2],
+           "ARP: overlapping triads retain both common tones after releasing the first key");
+        fm1_in.notes = 0; keyboard_block();
+        ok(!t->nheld && !t->arp_phys, "ARP: releasing the second triad leaves no notes");
+    }
+    t->p[P_AHOLD] = 1;
+    fm1_in.notes = 1u << 7; keyboard_block();
+    fm1_in.notes |= 1u << 11; keyboard_block();
+    fm1_in.notes = 0; keyboard_block();
+    ok(t->nheld == 4 && !t->arp_phys, "ARP HOLD: both overlapping triads latch without duplicates");
+    fm1_in.notes = 1u << 7; keyboard_block();
+    ok(t->nheld == 3 && t->arp_phys == 3, "ARP HOLD: next chord replaces the latched notes");
+    fm1_in.notes = 0; keyboard_block();
+    t->p[P_CHORD] = 0;
     t->p[P_AMODE] = 0, t->p[P_AHOLD] = 0, t->p[P_ROOT] = 0, t->p[P_QUANT] = 0;
     t->nheld = 0;
 }

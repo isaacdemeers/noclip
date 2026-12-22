@@ -3,7 +3,7 @@
  * encoders. Choices are presentation only, including bucketed INSERT values. */
 /* Two panel controls share one signed DJ filter at each signal stage.
  * Keep the original data format, sequencer locks and MIDI mapping. */
-static int filter_side(const page_t *pg, uint32_t k)
+UI_SMALL static int filter_side(const page_t *pg, uint32_t k)
 {
     if (pg->scope == SC_GLOBAL && pg->id[k] == G_FILT)
         return k == 1 ? -1 : 1;
@@ -32,18 +32,18 @@ static const param_desc_t *control_desc(uint32_t k, int16_t **vp, int16_t *displ
     return d;
 }
 
-static int control_page(const page_t *pg)
+UI_SMALL static int control_page(const page_t *pg)
 {
     if (pg->fam == FAM_FX || pg->graph == GR_ARP) return 1;
     return pg->graph == GR_NONE && pg->scope != SC_SONG && pg->scope != SC_DRUM;
 }
 
-static int is_toggle(const param_desc_t *d)
+UI_SMALL static int is_toggle(const param_desc_t *d)
 {
     return d->fmt == F_ONOFF || d->names == N_ONOFF;
 }
 
-static int choice_count(const param_desc_t *d)
+UI_SMALL static int choice_count(const param_desc_t *d)
 {
     if (is_toggle(d)) return 2;
     if (!d->names) return 0;
@@ -54,12 +54,12 @@ static int choice_count(const param_desc_t *d)
     return n;
 }
 
-static int choice_index(const param_desc_t *d, int v, int count)
+UI_SMALL static int choice_index(const param_desc_t *d, int v, int count)
 {
     return (clamp(v, d->min, d->max) - d->min) * count / (d->max - d->min + 1);
 }
 
-static void choice_highlight(int y, uint16_t color)
+UI_SMALL static void choice_highlight(int y, uint16_t color)
 {
     cv_rect(1, y + 3, 58, 14, color);
     cv_rect(2, y + 1, 56, 18, color);
@@ -69,12 +69,12 @@ static void choice_highlight(int y, uint16_t color)
 /* A brief press and release on a clockwise detent. The idle chevrons
  * advance in a short wave, then rest. Only repaint on animation steps. */
 static uint32_t go_press[4];
-static void go_feedback(uint32_t k)
+UI_SMALL static void go_feedback(uint32_t k)
 {
     go_press[k] = ui.frame + 1;
 }
 
-static int go_phase(uint32_t k)
+UI_SMALL static int go_phase(uint32_t k)
 {
     uint32_t elapsed = ui.frame - go_press[k];
     if (go_press[k] && elapsed < 10)
@@ -128,12 +128,18 @@ UI_SMALL static void draw_choices(uint32_t k, const param_desc_t *d, int v, int 
         }
     } else {
         const char *const *names = is_toggle(d) ? N_ONOFF : d->names;
-        choice_highlight(marker, TE_COL[k]);
+        int accents = names == MENU_COLORS;
+        choice_highlight(marker, accents ? C_WHITE : TE_COL[k]);
         for (int i = offset / 22; i < count && i <= offset / 22 + rows; i++) {
             int y = top + i * 22 - offset + 2;
             char s[8];
             str_cpy(s, names[i], sizeof s);
             int x = 30 - text_w(&FONT_S, s) / 2;
+            if (accents) {
+                cv_rect(5, y + 4, 8, 8, C_BLACK);
+                cv_rect(6, y + 5, 6, 6, ACCENTS[i]);
+                x = 15;
+            }
             /* Invert only the glyph rows the moving selector overlaps. */
             int a = clamp(marker - y, 0, FONT_S.h);
             int b = clamp(marker + 20 - y, 0, FONT_S.h);

@@ -5,12 +5,12 @@
 #ifndef UI_SMALL
 #define UI_SMALL                                   /* (gfx.c: minsize on the device; a test alone: nothing) */
 #endif
-static void draw_menu(void);
+UI_SMALL static void draw_menu(void);
 #if CLIPPER_SYNTH
-static void menu_title(char *title, char *number);
+UI_SMALL static void menu_title(char *title, char *number);
 static const char *menu_caption(uint32_t k);
 #endif
-static uint32_t str_hash(uint32_t h, const char *s);
+UI_SMALL static uint32_t str_hash(uint32_t h, const char *s);
 
 /* --------------------------------------------------------- drawing --- */
 UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENGINES[]->name strings */
@@ -30,22 +30,31 @@ UI_SMALL static void fit(char *d, const char *src, const felucca_font_t *f, int3
         d[str_len(d) - 1u] = 0;
 }
 
-UI_SMALL static int32_t batt_level(void)                         /* ADC ch3 thresholds */
+/* Provisional linear estimate. Old 531/561/591 thresholds map to quartiles.
+ * No charger status pin. Require a sustained high reading before showing 100%. */
+UI_SMALL static int battery_percent(int raw, uint32_t now)
 {
-    return song.batt_raw >= 591 ? 3 : song.batt_raw >= 561 ? 2 : song.batt_raw >= 531 ? 1 : 0;
-}
-/* charging (a USB host powers us; there is no charger status line): bars fill 1, 2, 3
- * every 0.6 s, so the header is redrawn twice a second at most; else the level */
-UI_SMALL static int32_t batt_shown(void)
-{
-    if (usb.config && !usb.suspended)
-        return 1 + (int32_t)((fm1_ms / 600u) % 3u);
-    return batt_level();
+    enum { EMPTY_ADC = 501, FULL_ADC = 621 };
+    static int pending, full;
+    static uint32_t since;
+    if (raw < FULL_ADC) {
+        pending = 0;
+        if (raw < FULL_ADC - 3) full = 0;
+    } else if (!pending) {
+        pending = 1;
+        since = now;
+    } else if (now - since >= 30000u) {
+        full = 1;
+    }
+    if (full) return 100;
+    if (raw >= FULL_ADC) return 99;
+    if (raw <= EMPTY_ADC) return raw ? 0 : -1;
+    return (raw - EMPTY_ADC) * 100 / (FULL_ADC - EMPTY_ADC);
 }
 
 /* Visual state only. The parameter, MIDI and audio always use the full
  * encoder delta. Round toward the target so even one pixel settles. */
-static int32_t ease_pixel(int32_t from, int32_t to)
+UI_SMALL static int32_t ease_pixel(int32_t from, int32_t to)
 {
     int32_t delta = to - from;
     int speed = 2;
@@ -66,11 +75,11 @@ typedef struct {
 } counter_t;
 static counter_t columns[4], tempo_roll, preset_roll;
 
-static int digit_char(char c) { return c >= '0' && c <= '9'; }
+UI_SMALL static int digit_char(char c) { return c >= '0' && c <= '9'; }
 
 /* Retarget immediately, without queueing turns. Phase 5 draws the final
  * upright digits before the normal display cache takes over. */
-static int counter_update(counter_t *m, uint32_t context, const char *value, int gauge)
+UI_SMALL static int counter_update(counter_t *m, uint32_t context, const char *value, int gauge)
 {
     /* HOME's scope normally refreshes every other frame. */
     uint32_t elapsed = ui.frame - m->frame;
@@ -104,7 +113,7 @@ static int counter_update(counter_t *m, uint32_t context, const char *value, int
 }
 
 /* Clip each rolling digit to its cell. Units and unchanged digits stay put. */
-static int32_t counter_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s,
+UI_SMALL static int32_t counter_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s,
                             uint16_t color, const counter_t *m)
 {
     if (!m->phase || m->phase >= 5 || !str_eq(s, m->value))
@@ -130,7 +139,7 @@ static int32_t counter_text(int32_t x, int32_t y, const felucca_font_t *f, const
     return x;
 }
 
-static void page_title(char ti[20], char number[8])
+UI_SMALL static void page_title(char ti[20], char number[8])
 {
     number[0] = 0;
     const page_t *pg = cur_page();
@@ -176,14 +185,22 @@ UI_SMALL static void draw_head(void)
     char b[16];
     uint32_t i;
     int32_t x;
+    int percent = battery_percent(song.batt_raw, fm1_ms);
+    int powered = usb.config && !usb.suspended;
+    int pulse = powered && percent >= 0 && percent < 100 && (fm1_ms / 600u % 2u);
     uint32_t rec = (song.rec >> song.sel) & 1u ? 2u : song.rec != 0u;   /* 2 the selected track armed, 1 another */
     uint32_t sig = (uint32_t)song.playing * 3u + rec * 5u + (uint32_t)(song.octave + 8) * 11u + song.sel * 13131u +
                    (uint32_t)TSEL->p[P_AHOLD] * 17u +
                    (ui.msg_t ? str_hash(7u, ui.msg) : 0u) + (uint32_t)song.g[G_BPM] * 101u + (ui.bpm_t != 0) * 31u +
-                   (uint32_t)batt_shown() * 7777u + (usb.config && !usb.suspended) * 99991u;
+                   (percent + 1u) * 7777u + pulse * 31337u;
 #if CLIPPER_SYNTH
     char title[20];
     page_title(title, page_number);
+    if (!ui.menu && !monitor_open && !ui.home && song.seq_mode) {
+        const char *pattern = ab.pending ? (ab.active ? " B>A" : " A>B") : ab.active ? " B" : " A";
+        str_cpy(title + str_len(title), pattern, sizeof title - str_len(title));
+        str_cpy(title + str_len(title), ab.edit ? " EDIT" : ab.automatic ? " AUTO" : " MAN", sizeof title - str_len(title));
+    }
     sig = str_hash(sig, title) + master_bar * 65537u;
 #endif
     fmt_int(b, song.g[G_BPM]);
@@ -240,22 +257,13 @@ UI_SMALL static void draw_head(void)
         }
     }
     if (master_bar) draw_master_bar();
-    {   /* battery, 3 bars; USB when a host is there */
-        int32_t lvl = batt_shown(), k;
-        int32_t bx = 236 - 19;                          /* right edge (the CPU figure is in the console) */
-        cv_rect(bx, 4, 17, 1, C_GRAY);
-        cv_rect(bx, 12, 17, 1, C_GRAY);
-        cv_rect(bx, 4, 1, 9, C_GRAY);
-        cv_rect(bx + 16, 4, 1, 9, C_GRAY);
-        cv_rect(bx + 17, 6, 2, 5, C_GRAY);
-        for (k = 0; k < lvl; k++)
-            cv_rect(bx + 2 + k * 5, 6, 3, 5, lvl == 1 && batt_level() <= 1 ? C_WHITE : C_HI);
-        if (usb.config && !usb.suspended
-#if CLIPPER_SYNTH
-            && ui.home && !ui.menu && !monitor_open
-#endif
-        )
-            cv_text(bx - 28, 1, &FONT_S, "USB", C_DIM);
+    if (percent >= 0) {
+        uint16_t color = percent == 100 ? RGB(64, 220, 112) : C_HI;
+        draw_level_bar(217, 19, percent * 19 * 256 / 100, color);
+    }
+    if (pulse && !cv_shift) {
+        cv_rect(210, 9, 3, 1, C_WHITE);
+        cv_rect(211, 8, 1, 3, C_WHITE);
     }
     cv_blit(0, Y_HEAD);
 }
@@ -507,7 +515,7 @@ UI_SMALL static void graph_roll(const track_t *t, uint16_t c)
                 continue;
             y = bot - ((int32_t)st->note[j] - lo + 1) * rh + 1;
             f = note_force(st, j);
-            cv_rect(xa, y, xb - xa, rh - 1, f ? c : TE_DIM[song.sel & 3u]);
+            cv_rect(xa, y, xb - xa, rh - 1, f ? c : (CLIPPER_SYNTH ? C_ACCENT_DIM : TE_DIM[song.sel & 3u]));
             if (f == 1u && rh > 4)                      /* SOFT: hollow */
                 cv_rect(xa + 1, y + 1, xb - xa - 2, rh - 3, C_BLACK);
             if (f == 4u)                                /* ACC: a white cap */
@@ -905,7 +913,7 @@ UI_SMALL static void graph_scope(uint16_t c)
 
 /* Clipper: HOME, the instrument: the sound's name large, its kind and place in the list, its engine; the
  * scope under it (from the top of the graph strip: cv_oy 0) */
-static uint32_t preset_pos(uint32_t *total);
+UI_SMALL static uint32_t preset_pos(uint32_t *total);
 static const char *preset_kind(uint32_t n);
 UI_SMALL static void graph_home(uint16_t c)
 {
@@ -923,7 +931,7 @@ UI_SMALL static void graph_home(uint16_t c)
     if (text_w(f, name) > 228)
         f = &FONT_S;
     cv_text(8, f == &FONT_L ? 0 : 8, f, name, C_WHITE);
-    x = cv_text(8, 36, &FONT_S, preset_kind(cur), c);
+    x = cv_text(8, 36, &FONT_S, preset_kind(cur), C_HI);
     fmt_int(b, (int32_t)cur + 1);
     counter_update(&preset_roll, 0, b, -1);
     x = counter_text(x + 8, 36, &FONT_S, b, C_GRAY, &preset_roll);
@@ -989,7 +997,7 @@ UI_SMALL static void draw_graph(void)
 {
     const page_t *pg = cur_page();
     const track_t *t = TSEL;
-    uint16_t c = TE_COL[song.sel & 3u];               /* LIVE: the curves in the track's colour */
+    uint16_t c = CLIPPER_SYNTH ? C_ACCENT : TE_COL[song.sel & 3u];
     uint32_t sig, top, drum_note = !ui.home && is_drum(t) && !page_for_drum(pg);
     if (!ui.home && pg->graph == GR_TRK) {
         draw_tracks();
@@ -1144,7 +1152,7 @@ UI_SMALL static void draw_foot(void)
             if (si >= (uint32_t)t->p[P_SLEN])
                 continue;
             if (step_on(st))
-                cv_rect(sx, 2, 2, 9, TE_COL[song.sel & 3u]);
+                cv_rect(sx, 2, 2, 9, CLIPPER_SYNTH ? C_ACCENT : TE_COL[song.sel & 3u]);
             else
                 cv_rect(sx, 10, 1, 1, C_DIM);
             if ((song.playing && si == t->seq_idx) || (show_cursor && si == ui.cursor))
@@ -1350,13 +1358,13 @@ UI_SMALL static void ui_timers(void)
         ui.hot_t--;
 }
 
-static void vis_draw(void);                     /* ui_vis.c */
-static int vis_shown(void);
+UI_SMALL static void vis_draw(void);                     /* ui_vis.c */
+UI_SMALL static int vis_shown(void);
 static uint8_t vis_on, vis_shown_last, vis_name_t;   /* the visualiser (ui_vis.c): on, drawn last frame, its name's time */
 #if CLIPPER_SYNTH
 /* A single left scale with at least one dark row between ticks.
  * Reduce dense ranges only for display, keeping both selector endpoints. */
-static void fader_ticks(int count, int percent)
+UI_SMALL static void fader_ticks(int count, int percent)
 {
     if (count < 2)
         return;
@@ -1474,7 +1482,7 @@ UI_SMALL static void draw_monitor(void)
 #endif
 
 static uint32_t master_since;
-static void master_changed(uint32_t value)
+UI_SMALL static void master_changed(uint32_t value)
 {
     master_since = fm1_ms;
     master_bar = value + 1;

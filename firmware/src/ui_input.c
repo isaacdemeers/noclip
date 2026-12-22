@@ -110,6 +110,7 @@ UI_SMALL static uint32_t keys_lit(void)
     track_t *t = TSEL;
     switch (ui.layer) {
     case LY_FX:
+        if (CLIPPER_SYNTH) return punch.keybit;
         return punch.req >= 0 ? 1u << key_of_white((uint32_t)punch.req) : 0u;
     case LY_STEP: {                                /* the steps that play; the playhead blinks */
         uint32_t len = trk_len(t);
@@ -242,6 +243,11 @@ UI_SMALL static void ui_leds(void)
     if (fm1_in.shift || monitor_open)
         keys |= shift_key;
     guide = (keys_guide() | keys_notes_dim()) & ~keys & ~shift_key;
+    if (CLIPPER_SYNTH && ui.layer == LY_FX) {
+        guide = 0;
+        for (k = 0; k < 9; ++k) guide |= 1u << punch_keys[k];
+        guide &= ~keys;
+    }
     back = lights_keys_mask() & ~keys & ~guide & ~shift_key;
     for (k = 0; k < 27u; k++) {
         led_put(nl, 14u + k, (int)((keys >> k) & 1u));
@@ -499,6 +505,11 @@ UI_SMALL static void step_edit(uint32_t slot, int32_t steps)
 UI_SMALL static void project_new(void)
 {
     uint32_t i;
+#if CLIPPER_SYNTH
+    fm1_irq_off();
+    memset(&ab, 0, sizeof ab);
+    fm1_irq_on();
+#endif
     transport_req = 2;
     panic_req = (1u << NTRK) - 1u;
     for (i = 0; i < NTRK; i++) {
@@ -715,6 +726,9 @@ UI_SMALL static void midi_entry(void)                              /* (top of ui
     }
     track_t *t = TSEL;
     int on_page = mi_ok && on_notes_page() && !song.rec && !rec_wait && !ft_on && !ui.sheet;
+#if CLIPPER_SYNTH
+    if (!ab.edit || monitor_open || (fm1_in.buttons & (ly_bit[LY_STEP] | ly_bit[LY_FX]))) on_page = 0;
+#endif
     mi_ok = 0;
     if (step_in_lost) {                                   /* (the queue overflowed: what is in it and what is held are
                                                          * unknown: all dropped) */
@@ -848,6 +862,15 @@ UI_SMALL static void layer_tap(uint32_t layer)
             studio_open(SC_DRUM);
             break;
         }
+#if CLIPPER_SYNTH
+        if (layer == LY_ERASE && !ui.home && song.seq_mode) {
+            if (!on_notes_page()) page_walk(-1);
+            ab.edit ^= 1;
+            ui.entry_open = ui.sheet = mi_ok = ui.msg_t = 0;
+            ui.force = 1;
+            break;
+        }
+#else
         if (layer == LY_ERASE && on_notes_page()) {      /* NOTES (1.0, SLOOP 2.7.2): EDIT deletes the note (a chord's
                                                            * others stay) */
             undo_mark(TSEL, (undo_sess += 4u) | 3u);
@@ -860,6 +883,7 @@ UI_SMALL static void layer_tap(uint32_t layer)
             }
             break;
         }
+#endif
         open_family(layer == LY_STEP ? FAM_SEQ : FAM_EDIT);
         break;
     case LY_ROLL:
@@ -937,7 +961,7 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
             used[l] = 1;                                  /* a key while held: not a tap */
         /* GLO, EDIT and SEL have no hold action. A long EDIT release must not delete a note. */
         if (!d && down[l] && !used[l] && !ui.menu && !ui.confirm &&
-            (now - t0[l] < TAP_MS || (CLIPPER_SYNTH && (l == LY_FX || l == LY_SONG))))
+            (now - t0[l] < TAP_MS || (CLIPPER_SYNTH && l == LY_SONG)))
             layer_tap(l);
         if (!d && down[l] && l == LY_SONG)
             chain_release();                              /* SAVE let go: the section taps of the hold (ui_layers.c) */
@@ -945,7 +969,7 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
         if (d && held == LY_PLAY && ly_on(l))
             held = l;
     }
-    if (held != LY_PLAY && home == BT_TAP && !home_eat) {  /* held + HOME: locked open */
+    if ((!CLIPPER_SYNTH || held != LY_FX) && held != LY_PLAY && home == BT_TAP && !home_eat) {  /* held + HOME: locked open */
         ly_lock = (uint8_t)held;
         used[held] = 1;
         ui.layer = (uint8_t)held;
@@ -1229,6 +1253,13 @@ UI_SMALL static void ui_input(void)
     if (CLIPPER_SYNTH && song.sel)                      /* Clipper: one instrument (an editor, an old project) */
         song.sel = 0;
 #if CLIPPER_SYNTH
+    if (!song.seq_mode) ab.edit = 0;
+    if (ab.changed) {
+        ab.changed = 0;
+        ui.entry_open = ui.sheet = mi_ok = 0;
+        cursor_fix();
+        ui.force = sync_reload = 1;
+    }
     syn_tick();                                         /* MIDI CC 20: MORPH */
 #endif
     enc_hold = 0;                                       /* (panel.c: every knob readable again this pass) */
@@ -1283,7 +1314,7 @@ UI_SMALL static void ui_input(void)
     }
     if (monitor_open) {
         /* Select the requested family directly. In particular EDIT from a
-         * mixer over NOTES must not perform the NOTES delete action. */
+         * mixer over NOTES must not toggle step entry. */
         for (uint32_t fam = 0; fam < FAM_COUNT; fam++) {
             uint32_t label = FAM_BTN[fam], bit = 1u << panel.btn[label];
             if (label == B_HOME || !(pressed & bit))
@@ -1396,7 +1427,11 @@ UI_SMALL static void ui_input(void)
         }
     }
     cursor_fix();                                       /* LEN may have changed (knob, editor, load) */
-    if (on_notes_page()) {                              /* (1.0, SLOOP 2.7.2) OCT+ held: the note's sheet; tapped: as
+    if (on_notes_page()
+#if CLIPPER_SYNTH
+        && ab.edit
+#endif
+    ) {                              /* (1.0, SLOOP 2.7.2) OCT+ held: the note's sheet; tapped: as
                                                          * before */
         uint32_t ev, ob = 1u << panel.btn[B_OCTDN];
         pressed = octp_filter(pressed, &ev);
@@ -1449,7 +1484,28 @@ UI_SMALL static void ui_input(void)
             break;
         }
     }
-    if (song.seq_mode && cur_page()->scope == SC_STEP && !ui.sheet)
+#if CLIPPER_SYNTH
+    if (song.seq_mode && !ui.home && cur_page()->graph == GR_STEPS && (s = panel_enc(EN_PRESET))) {
+        if (song.rec || rec_wait || ft_on) {
+            ui_message("END REC FIRST");
+        } else {
+            fm1_irq_off();
+            if (s > 0 && !ab.ready) {
+                pattern_transfer(0);
+                ab.ready = 1;
+            }
+            ab.automatic = fm1_in.shift && s > 0;
+            ab.pending = !fm1_in.shift && ((s > 0) != ab.active);
+            fm1_irq_on();
+            ui.force = 1;
+        }
+    }
+#endif
+    if (song.seq_mode && cur_page()->scope == SC_STEP && !ui.sheet
+#if CLIPPER_SYNTH
+        && ab.edit && !(fm1_in.buttons & (ly_bit[LY_STEP] | ly_bit[LY_FX]))
+#endif
+    )
         seq_entry(notes);                                 /* (and the MIDI keyboard's: midi_entry) */
     if (on_notes_page() && (s = panel_enc(EN_PRESET)) != 0) {   /* (1.0) NOTES: PRESETS zooms, 8 .. 64 steps */
         ui.zoom = (uint8_t)(clamp((int32_t)(int8_t)ui.zoom + (s > 0 ? 1 : -1), -1, 2));
@@ -1512,6 +1568,12 @@ UI_SMALL static void ui_input(void)
         int16_t *hv;
         if ((s = panel_enc(EN_K1 + k)) == 0)
             continue;
+#if CLIPPER_SYNTH
+        if (k && on_notes_page() && !ab.edit) {
+            ui_message("PRESS EDIT");
+            continue;
+        }
+#endif
         if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || page_desc(pg, k, &hv) ||
             (pg->graph == GR_USER && k == 0u)) {     /* (not an empty column, nor "DRUM TRACK") */
             ui.hot_col = (uint8_t)k;

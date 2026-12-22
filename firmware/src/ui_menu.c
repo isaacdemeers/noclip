@@ -16,14 +16,14 @@
 #if CLIPPER_SYNTH                                  /* Clipper 0.4: MPE (MIDI: OFF or the member channels' bend range) */
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
        MI_MPE, MI_CPU1, MI_PANEL, MI_ABOUT, MI_ROLL, MI_EASE, MI_COUNT };
-static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
+static const char *const MI_NAME[MI_COUNT] = {"ACCENT", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
                                               "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT (USB)",
                                               "MPE (CH 2-16)", "2ND CORE", "HARDWARE CALIBRATION", "ABOUT",
                                               "ROLLING NUMBERS", "SLIDER / LIST EASING"};
 #else
 enum { MI_COLOR, MI_ZOOM, MI_ACCEL, MI_LIGHTS, MI_KEYS, MI_NOTES, MI_LOWCUT, MI_USB, MI_SERIAL, MI_RATE, MI_ADV, MI_CLKOUT,
        MI_CPU1, MI_PANEL, MI_ABOUT, MI_COUNT };
-static const char *const MI_NAME[MI_COUNT] = {"COLOR", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
+static const char *const MI_NAME[MI_COUNT] = {"ACCENT", "ZOOM", "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT",
                                               "USB AUDIO", "USB SERIAL", "USB RATE", "STEP ADVANCE", "CLOCK OUT (USB)",
                                               "2ND CORE", "HARDWARE CALIBRATION", "ABOUT"};
 #endif
@@ -66,12 +66,11 @@ UI_SMALL static uint32_t mi_row(uint32_t i) { return i - MS_FIRST[mi_sec(i)]; } 
 
 #if CLIPPER_SYNTH
 static const char *const N_EASE[] = {"OFF", "SLOW", "NORM", "FAST"};
-static const char *const MENU_COLORS[] = {"GREEN", "AMBER", "CYAN", "RED", "MONO"};
 static const char *const MENU_KEYS[] = {"OFF", "C KEYS", "WHITE", "ALL"};
 static const char *const MENU_USB[] = {"MASTER", "FULL"};
 static const char *const MENU_RATE[] = {"AUTO", "44.1K", "48K"};
 static const param_desc_t MENU_ITEMS[MI_COUNT] = {
-    [MI_COLOR]  = PE("COLOR", MENU_COLORS, 4),
+    [MI_COLOR]  = PE("ACCENT", MENU_COLORS, 0),
     [MI_ZOOM]   = PE("ZOOM", N_ONOFF, 0),
     [MI_ACCEL]  = PE("ACCEL", N_ONOFF, 1),
     [MI_LIGHTS] = PE("LEVEL", LIGHTS_NAME, 0),
@@ -91,7 +90,7 @@ static const param_desc_t MENU_ITEMS[MI_COUNT] = {
     [MI_EASE]   = PE("EASE", N_EASE, 2)
 };
 
-static void menu_title(char *title, char *number)
+UI_SMALL static void menu_title(char *title, char *number)
 {
     uint32_t sec = ui.menu == 2 ? MS_SYSTEM : mi_sec(ui.menu_sel);
     str_cpy(title, ui.menu == 2 ? "ABOUT" : MS_NAME[sec], 20);
@@ -106,7 +105,7 @@ static const char *menu_caption(uint32_t k)
     return i < MS_FIRST[sec + 1] ? MI_NAME[i] : "";
 }
 
-static int menu_value(uint32_t i)
+UI_SMALL static int menu_value(uint32_t i)
 {
     switch (i) {
     case MI_ROLL: return !counter_off;
@@ -160,7 +159,7 @@ UI_SMALL static const char *mi_value(uint32_t i, uint16_t *c)
 {
     *c = C_HI;
     switch (i) {
-    case MI_COLOR: return PALETTES[settings.palette].name;
+    case MI_COLOR: return MENU_COLORS[accent_index];
     case MI_ZOOM: return settings.zoom ? "ON" : "OFF";
     case MI_LIGHTS: return LIGHTS_NAME[lights_lvl % LIGHTS_N];
     case MI_KEYS:
@@ -281,8 +280,8 @@ UI_SMALL static void draw_menu(void)
                 }
                 if (i == MI_COLOR) {                    /* the palette's colours */
                     uint32_t q;
-                    for (q = 0; q < 5u; q++)
-                        cv_rect(xv + 10 + (int32_t)q * 14, y + 28, 10, 10, pal[q]);
+                    for (q = 0; q < NPALETTES; q++)
+                        cv_rect(xv + 10 + (int32_t)q * 14, y + 28, 10, 10, ACCENTS[q]);
                 }
                 if (i == MI_SERIAL && usb_serial != usb_cdc_now())
                     cv_text(xv + 8, y + 30, &FONT_S, "RESTART", C_AMB);   /* (usb.c: at the next start) */

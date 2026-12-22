@@ -259,8 +259,13 @@ static void fm1_main(void)
         }
         {
             int32_t b = fm1_adc_read(FM1_ADC_BATT);     /* battery: slow IIR */
-            if (b > 0)
-                song.batt_raw = song.batt_raw ? song.batt_raw + (b - song.batt_raw) / 32 : b;
+            if (b > 0) {
+                /* Keep fractional counts so slow changes reach the display. */
+                static int32_t filtered_q8;
+                if (!filtered_q8) filtered_q8 = b * 256;
+                filtered_q8 += (b * 256 - filtered_q8) / 32;
+                song.batt_raw = (filtered_q8 + 128) / 256;
+            }
         }
         {
             int32_t a = fm1_adc_read(FM1_ADC_MASTER);
@@ -321,9 +326,9 @@ static void fm1_main(void)
         ed_service();                                   /* web editor SysEx */
         ota_service();                                  /* M-UPGRADE handshake */
         if (usb.id_req) {                               /* (Clipper 1.0) MIDI identity reply: 7D (non-commercial),
-                                                         * family "CL", model "F1", NOCLIP 1.0.1 */
+                                                         * family "CL", model "F1", NOCLIP 1.1.0 */
             static const uint8_t ID[15] = {0xF0, 0x7E, 0x7F, 0x06, 0x02, 0x7D, 0x43, 0x4C, 0x46, 0x31,
-                                           1, 0, 1, 0, 0xF7};
+                                           1, 1, 0, 0, 0xF7};
             usb.id_req = 0;
             ota_wire_send(ID, sizeof ID);
         }
