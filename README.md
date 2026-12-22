@@ -5,7 +5,17 @@ NOCLIP transforme le FM-1 en synthétiseur polyphonique à **23 moteurs**. Chois
 [Installer NOCLIP](https://isaacdemeers.github.io/noclip/) · [Éditeur](https://isaacdemeers.github.io/noclip/webapp/editor/) · [Visuel The Firmware Hub](docs/noclip/card.jpg) · [Compilation](BUILDING.md) · [Licences héritées de Felucca](LICENSING.md) · [Publication](#publication)
 
 ![Simulation du démarrage de NOCLIP et de l’éclairage du clavier](docs/noclip/intro.gif)
-# NOCLIP 1.1.0 · Guide des fonctionnalités
+
+## Nouveautés de la version 1.1.0
+
+- **Séquenceur** — joue librement dans NOTES et appuie sur EDIT pour écrire. Dans PATTERN, PRESETS choisit A ou B et SHIFT + PRESETS règle l’alternance automatique. Seul le motif actif est sauvegardé.
+- **Punch-in FX** — maintiens FX et utilise les neuf touches noires intérieures pour appliquer les effets pendant le jeu.
+- **Arpégiateur** — les notes communes aux accords successifs restent actives lorsque tu relâches la première touche.
+- **Écran** — nouvelle animation de démarrage, sept couleurs d’accent et barre de batterie continue avec un indicateur USB clignotant.
+
+Sauvegarde tes projets dans l’éditeur avant la mise à jour. Sur le FM-1, un appui prolongé sur REC efface le motif actif.
+
+## Guide des fonctionnalités
 
 [Accueil et installation](README.md) · [Commandes](#commandes) · [Moteurs](#les-23-moteurs) · [Modulation](#modulation) · [Effets](#effets-et-filtres) · [Séquenceur](#séquenceur) · [USB](#audio-usb-et-mixeur) · [MIDI](#midi) · [Réglages](#personnalisation) · [Sauvegardes](#sons-projets-et-éditeur)
 
